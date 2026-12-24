@@ -75,7 +75,7 @@ test("seeded exam and full listing use different topic rules", async () => {
 });
 
 function pairs(p) {
-  const size = Object.values(p.inputs).reduce((n,s)=>n*s.choices.length,1);
+  const size = Object.values(p.inputs).reduce((n,s)=>n*(s.choices?.length ?? 1),1);
   return Array.from({length:size}, (_,i)=>select.instantiate(p,()=>(i+0.5)/size));
 }
 
@@ -194,4 +194,19 @@ test("ranges respect precision, bounds and seeded replay", () => {
     results.add(exam[0].question);
   }
   assert.ok(results.size>3);
+});
+
+test("constants preserve precision, literal strings and the seeded draw sequence", () => {
+  const p = {
+    inputs:{x:{value:1.25,format:".1f",unit:"m"}, label:{value:"<b>north</b>"},
+            zero:{value:0}, blank:{value:""}},
+    outputs:{y:{}}, steps:[["y",["Mult","x",2]]],
+    templates:["{label} {x} {zero}{blank}", "{y} @{x} {label}"]
+  };
+  assert.deepEqual(select.instantiate(p,()=>assert.fail("unexpected draw")),
+    ["<b>north</b> 1.2&nbsp;m 0", "2.5 <mn>1.2</mn> <b>north</b>"]);
+  const inputs = {a:{choices:[1,2,3]},b:{random:[0,1]}};
+  const base = {inputs,outputs:{},steps:[],templates:["{a}","{b}"]};
+  const extra = {...base,inputs:{...p.inputs,...inputs}};
+  assert.deepEqual(select.listAll([base,extra],"A"),select.listAll([base,base],"A"));
 });

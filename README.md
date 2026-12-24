@@ -6,7 +6,7 @@ ProblemLab generates a printable listing (**exam**) of randomly selected problem
 
 1. Extract the archive and open `web/index.html` in a modern browser with Web Crypto and MathML support. Keep the directory structure intact.
 2. Select **Physics**, then click **Use demo password** or type `demo`, then click **Unlock set**.
-3. Click **List all** to get an overview of the entire set. Of click **Generate** to select randomly a limited number of problems (each about different topic).
+3. Click **List all** to get an overview of the entire set. Or click **Generate** to select randomly a limited number of problems (each about different topic).
 4. Click **Print exam** for a student copy without solutions, topics, or difficulties. Use your browser’s print dialog to save a PDF. Click **Lock set** to clear the page and return to the problem set selection view.
 
 **Keep the instructor password private.** Anyone who can unlock a set can read all its questions and answers. For a closed exam, distribute only the printed questions or the resulting PDF.
@@ -34,7 +34,8 @@ python compile_set.py examples/physics.json --name "Physics" --replace
 python compile_set.py --remove "Physics"
 ```
 
-- `--check` evaluates all discrete combinations without saving. For each combination it samples the random ranges together at their midpoints, lower bounds and upper bounds. This optional exhaustive check can take a long time. Normal compilation validates all input values and tests the first discrete combination with ranges at their midpoints. `--preview` also prints the first compiled question and answer for each problem as HTML.
+- `--check` evaluates every combination of `choices` and sampled `random` values without saving. It stops at the first failure and reports the problem, input values and error.
+- Normal compilation validates all input values and tests the first discrete combination with ranges at their midpoints. `--preview` prints that variant’s question and answer as HTML without saving.
 - Each compilation updates just the named entry in `web/sets.js`. The other sets retain their passwords. Updating an existing name requires `--replace`. Supply the original password or choose a new one.
 - `--remove` deletes the named entry from the local catalog. Keep a backup of your editable sources. The compiled catalog cannot recover a lost password. Anyone who unlocks a new set can inspect its formula logic.
 - `--catalog PATH` selects an alternative catalog for any command. The default website reads the file named `sets.js` next to `index.html`.
@@ -61,7 +62,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory web
 
 ## Set configuration
 
-You can insert a single `config` object at the start of the source array. Keep all problem objects at the same level. The compiler counts and numbers only the problems. Without a configuration, the original single-object and array forms both work.
+You can insert a single `config` object at the start of the source array. Keep all problem objects at the same level. The compiler counts and numbers only the problems.
 
 ```json
 [
@@ -101,7 +102,7 @@ You can insert a single `config` object at the start of the source array. Keep a
         "format": ".3g"
       }
     },
-    "problem": "An object is placed {object_distance} in front of a thin converging lens of focal length {focal_length}. Determine the image distance and the signed transverse magnification.",
+    "question": "An object is placed {object_distance} in front of a thin converging lens of focal length {focal_length}. Determine the image distance and the signed transverse magnification.",
     "answer": "The image distance is {image_distance} on the far side. The magnification is {magnification}."
   }
 ]
@@ -117,8 +118,6 @@ You can insert a single `config` object at the start of the source array. Keep a
 | `spread_evenly` | `true` | Initial checkbox state. |
 | `topics` | Any topic | Nonempty list of allowed topic strings. Spelling, capitalization and whitespace must match exactly. Unused topics are allowed. |
 
-The limits and count are editable defaults. Blank fields and **Reset** use the set defaults. Both difficulty inputs accept positive integers starting at 1. **List all** shows the entire set. The compiler rejects unknown settings and reports a problem number and optional title for a disallowed topic. The whitelist is used locally during compilation.
-
 To add a language, register its code in `LANGUAGES` in the compiler and add a dictionary to `languages` in `web/app.js`. The layout is shared. The English labels in the page supply the original text when switching back.
 
 ## Write a problem
@@ -127,8 +126,11 @@ Use a UTF-8 JSON object for one problem or an array of objects for a set.
 
 ### Variables and formulas
 
-An optional `title` supplies a student-facing heading. Every problem has a `topic`, positive integer `difficulty`, an ordered `variables` object, and two strings named `problem` and `answer`. Use an empty object for a fixed question. Both strings may reference any defined variable using `{name}`.
+An optional `title` supplies a student-facing heading. Every problem has a `topic`, positive integer `difficulty`, an optional ordered `variables` object, and two strings named `question` (or `problem`) and `answer`. The latter specify the templates for question and answer, and both may reference any defined variable using `{variable_name}`.
 
+Give each variable exactly one of `value`, `choices`, `random` or `formula`.
+
+- Use `value` for a fixed numeric or string value, for example `"gravity": {"value": 9.81, "unit": "m/s²"}` or `"direction": {"value": "north"}`. Constants consume no random draws. Numeric constants retain their full precision in formulas. Strings follow the same HTML rules as text choices and cannot use `format`, `unit`, formulas or LaTeX slots.
 - Use `choices` for independent alternatives. The browser samples one value from each list.
 - Use `random` for a seeded numerical draw between two bounds.
 - Use `formula` for a single numerical expression referencing constants and previously defined variables. Keep the keys in dependency order. Do not sort them alphabetically. Assignments, multiple statements, forward references and cycles are rejected.
@@ -137,13 +139,17 @@ An optional `title` supplies a student-facing heading. Every problem has a `topi
 
 ### Random numerical ranges
 
-Give each variable exactly one of `choices`, `random` or `formula`. A range uses two finite numbers in ascending order. Equal bounds give a constant. Each variable gets one independent draw per problem, shared by every occurrence in the question, solution and formulas. Reusing the seed and settings reproduces those draws.
+A range uses two finite numbers in ascending order. Equal bounds give a constant. Each random variable gets one independent draw per problem, shared by every occurrence in the question, solution and formulas. Reusing the seed and settings reproduces those draws.
 
 The browser samples uniformly over the continuous interval, then rounds using the specified format before evaluating formulas. Use `.0f` or `d` for whole numbers, `.1f` for tenths, `.3g` for three significant digits, or `.2e` for scientific notation with two decimal places. Rounding a continuous draw can make endpoint values less frequent. Use `choices` to give each listed value equal probability.
 
 The compiler finds the first and last representable values inside the bounds and rejects empty ranges. For example, `[1.01, 1.99]` with `.1f` gives values from 1.1 through 1.9. Omit `format` to keep the full draw for calculations and use the standard `.6g` display. Choose an explicit format whenever the student should calculate from the exact displayed data.
 
-The Python preview uses the midpoint. The optional range checks sample three positions and cannot cover every possible draw.
+For `--check`, the compiler samples each range independently at its midpoint and both bounds. It applies the usual rounding and range limits, then removes duplicate samples within each range. A fixed range therefore contributes just one value.
+
+For example, with `f` in `[10, 20]` and `d` in `[15, 25]`, the compiler checks up to nine pairs. The midpoint pair works for `1 / (1/f - 1/d)`, but the check catches division by zero when both values are 15. A failure between sample points can still go undetected.
+
+With `n` random ranges, each combination of choices requires up to `3^n` evaluations. Two ranges and a list of four choices give up to 36 evaluations for that problem.
 
 ### Strings and records
 
@@ -164,19 +170,19 @@ The browser draws one record per list. Fields in a record stay together. Other v
       ]
     },
     "mass": {"choices": [5, 12], "unit": "g"},
-    "M": {"formula": "gas.molar_mass", "format": ".2f", "unit": "g/mol"},
-    "amount": {"formula": "mass / gas.molar_mass", "format": ".3g", "unit": "mol"}
+    "molar_mass": {"formula": "gas.molar_mass", "format": ".2f", "unit": "g/mol"},
+    "amount": {"formula": "mass / molar_mass", "format": ".3g", "unit": "mol"}
   },
-  "problem": "Sample {sample} contains {mass} of {gas.molecule}. How many moles are present? Use {M}.",
+  "problem": "Sample {sample} contains {mass} of {gas.molecule} with molar mass {molar_mass}. How many moles are present?",
   "answer": "Sample {sample} contains {amount} of {gas.molecule}."
 }
 ```
 
-Use the same field names and types in each record. Fields hold numbers or strings one level deep. Use identifier names such as `molar_mass`. Reference a field directly as `{gas.molecule}` or `{gas.molar_mass}`. Numeric fields also work in LaTeX as `@{gas.molar_mass}`. For custom precision or a unit, define a numeric variable such as `M` above. See the thin lens and titration problems for correlated measurements.
+Use the same field names and types in each record. Fields hold numbers or strings one level deep. Use identifier names such as `molar_mass`. Reference a field directly as `{gas.molecule}` or `{gas.molar_mass}`. Numeric fields also work in LaTeX as `@{gas.molar_mass}`. For custom precision or a unit, define a derived numeric variable such as `molar_mass` above.
 
 ### Numbers, units and calculations
 
-- Calculations with discrete choices use the original numbers. Pick inputs that display at the intended precision. The compiler does not infer unit conversions. In the photodiode example, the formula converts nanometres to metres. A/W has the same numerical value as mA/mW.
+- Calculations with discrete choices use the original numbers. Pick inputs that display at the intended precision. The compiler does not infer unit conversions.
 - Use Python formats such as `.0f` for whole numbers, `.2f` for two decimal places, `.3g` for three significant figures with trailing zeros removed, and `.2e` for scientific notation. The default is `.6g`. Integer inputs also accept `d`. Units are optional and separated by a nonbreaking space.
 - Scientific notation renders as 1.6 × 10⁻¹⁹ in questions and solutions. Formats `e` and `E` always use powers of ten. General formats `g` and `G` switch to them when the rounded exponent is below −4 or at least the precision. Explicit fixed-point formats remain fixed. Units follow the exponent.
 - Use variable names such as `mass` and `heat_capacity`. The compiler accepts numeric literals, previous names, parentheses, unary signs, `+`, `-`, `*`, `/`, `%` and `**` for powers.
@@ -195,16 +201,18 @@ Enclose inline LaTeX in single dollar signs. Double each backslash when writing 
   "topic": "waves",
   "difficulty": 2,
   "variables": {
-    "speed": {"formula": "343", "format": ".0f", "unit": "m s<sup>&minus;1</sup>"},
+    "speed": {"value": 343, "format": ".0f", "unit": "m s<sup>&minus;1</sup>"},
     "frequency": {"choices": [440, 880], "unit": "Hz"},
     "wavelength": {"formula": "speed / frequency", "format": ".3g", "unit": "m"}
   },
-  "problem": "A sound wave has frequency {frequency} and speed {speed}. Find the wavelength.",
-  "answer": "Since $v=f\\lambda$, we find $\\lambda = \\frac{v}{f}=$ {wavelength}."
+  "question": "A sound wave has frequency {frequency} and speed {speed}. Find the wavelength.",
+  "answer": "Solve $v=f\\lambda$ for wavelength, $\\lambda = \\frac{v}{f}=@{wavelength}\\,\\text{m}$."
 }
 ```
 
-Pandoc converts supported LaTeX to MathML at compile time. Unsupported commands stop compilation. Use standard mathematical commands and HTML for chemical subscripts. Full TeX packages and custom preambles are outside the template format.
+Pandoc converts supported LaTeX to MathML at compile time. Standard notation such as fractions, roots, Greek letters, subscripts, and superscripts works. Unsupported commands stop compilation. Full TeX packages and custom preambles are outside the template format.
+
+Use standard LaTeX or HTML for chemical formulas or other constructs requiring subscripts or superscripts. Note, though, that LaTeX doesn't use the same font family as the surrounding text.
 
 ## Selection and reproducibility
 

@@ -163,6 +163,8 @@ def formatted(value, spec, *, math_mode=False):
         if math_mode:
             raise ValueError("only numbers can be inserted into LaTeX")
         return value
+    if spec.get("format") == "d" and isinstance(value, float) and value.is_integer():
+        value = int(value)
     string = format(value, spec.get("format", ".6g"))
     if math_mode:
         if "e" in string.lower():
@@ -312,18 +314,20 @@ def sample_range(spec, fraction):
 
 def combinations(inputs, exhaustive):
     choices = {k: v["choices"] for k, v in inputs.items() if "choices" in v}
-    ranges = {k: v for k, v in inputs.items() if "random" in v}
-    fractions = (0.5, 0, 1) if ranges and exhaustive else (0.5,)
+    constants = {k: v["value"] for k, v in inputs.items() if "value" in v}
+    fractions = (0.5, 0, 1) if exhaustive else (0.5,)
+    # Keep the midpoint first and deduplicate only after rounding and clamping.
+    for name, spec in inputs.items():
+        if "random" in spec:
+            choices[name] = tuple(dict.fromkeys(sample_range(spec, f) for f in fractions))
     for values in itertools.product(*choices.values()):
-        env = {}
+        env = constants.copy()
         for name, value in zip(choices, values):
             if isinstance(value, dict):
                 env.update({f"{name}.{key}": part for key, part in value.items()})
             else:
                 env[name] = value
-        for fraction in fractions:
-            samples = {k: sample_range(v, fraction) for k, v in ranges.items()}
-            yield {**env, **samples}
+        yield env
 
 
 def encode_expr(node):
@@ -357,16 +361,22 @@ def runtime_template(template, specs, expressions, markers):
 
 
 def compile_problem(item, expressions, markers, exhaustive=False, preview=False):
-    check_fields(item, "topic title difficulty variables problem answer")
+    check_fields(item, "topic title difficulty variables problem question answer")
     topic = require_text(item["topic"], "topic")
     title = require_text(item["title"], "title") if "title" in item else None
     difficulty = item["difficulty"]
     if type(difficulty) is not int or not 1 <= difficulty <= 2**31 - 1:
         raise ValueError("difficulty must be a positive 32-bit integer")
-    specs = item["variables"]
+    specs = item.get("variables", {})
     if not isinstance(specs, dict):
         raise ValueError("variables must be an object")
-    question_template = require_text(item["problem"], "problem")
+    
+    if ("problem" in item) == ("question" in item):
+        raise ValueError("specify exactly one of 'problem' or 'question'")
+
+    key = "problem" if "problem" in item else "question"
+    question_template = require_text(item[key], key)
+
     answer_template = require_text(item["answer"], "answer")
     sampled, calculated, steps = {}, {}, []
     available = set(CONSTANTS)
@@ -380,9 +390,9 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
         if not re.fullmatch(r"[a-zA-Z_]\w*", name) or name in CONSTANTS or name in FUNCTIONS:
             raise ValueError(f"invalid or reserved name {name!r}")
     for name, spec in specs.items():
-        check_fields(spec, "format unit choices random formula comment")
-        if len(spec.keys() & {"choices", "random", "formula"}) != 1:
-            raise ValueError(f"{name} requires exactly one of choices, random or formula")
+        check_fields(spec, "format unit value choices random formula comment")
+        if len(spec.keys() & {"value", "choices", "random", "formula"}) != 1:
+            raise ValueError(f"{name} requires exactly one of value, choices, random or formula")
         spec = {k:v for k,v in spec.items() if k != "comment"}
         if not re.fullmatch(r"(?:\.\d{1,2})?[eEfFgG]|d", spec.get("format", ".6g")):
             raise ValueError(f"bad numeric format for {name}")
@@ -405,7 +415,13 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
             display_specs[name] = calculated[name]
             available.add(name)
         else:
-            if "random" in spec:
+            if "value" in spec:
+                kind = scalar_type(spec["value"])
+                if kind is str and ("format" in spec or "unit" in spec):
+                    raise ValueError(f"{name}: use format and unit on numeric variables only")
+                formatted(spec["value"], spec)
+                schema = {name: kind}
+            elif "random" in spec:
                 validate_range(name, spec)
                 schema = {name: float}
             else:
@@ -521,7 +537,7 @@ def compile_source(source, *, exhaustive=False, preview=False):
 def variant_count(problem):
     if any("random" in spec for spec in problem["inputs"].values()):
         return None
-    return math.prod(len(spec["choices"]) for spec in problem["inputs"].values())
+    return math.prod(len(spec["choices"]) for spec in problem["inputs"].values() if "choices" in spec)
 
 
 def seal(problems, name, password, demo=False, *, config=None):
@@ -578,7 +594,7 @@ def main():
     parser.add_argument("--replace", action="store_true", help="permit replacing a set with this name")
     parser.add_argument("--demo", action="store_true", help="PUBLIC example only, use the public password 'demo'")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--check", action="store_true", help="check all discrete combinations and sample random ranges without saving")
+    group.add_argument("--check", action="store_true", help="check all combinations of choices and each random range's bounds and midpoint without saving")
     group.add_argument("--preview", action="store_true", help="print one variant per problem without saving")
     group.add_argument("--list", action="store_true", help="list public set names")
     group.add_argument("--remove", metavar="NAME", help="remove a set from the catalog")

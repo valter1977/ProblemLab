@@ -34,7 +34,7 @@
         "unit": "s"
       }
     },
-    "problem": "A cyclist covers {distance} in {time} along a straight road. What is the cyclist's average speed in units of km/h?",
+    "question": "A cyclist covers {distance} in {time} along a straight road. What is the cyclist's average speed in units of km/h?",
     "answer": "The average speed is {speed}."
   },
   {
@@ -62,7 +62,7 @@
         "format": ".3g"
       }
     },
-    "problem": "An object is placed {object_distance} in front of a thin converging lens of focal length {focal_length}. Determine the image distance and the signed transverse magnification.",
+    "question": "An object is placed {object_distance} in front of a thin converging lens of focal length {focal_length}. Determine the image distance and the signed transverse magnification.",
     "answer": "The image distance is {image_distance} on the far side. The magnification is {magnification}."
   },
   {
@@ -71,7 +71,7 @@
     "difficulty": 3,
     "variables": {
       "gravity": {
-        "formula": "9.81",
+        "value": 9.81,
         "format": ".2f",
         "unit": "m s<sup>&minus;2</sup>"
       },
@@ -91,7 +91,7 @@
         "unit": "m"
       }
     },
-    "problem": "A ball is launched at {speed} at an angle of {angle} above the horizontal. It lands at its initial height. Find its horizontal range. Neglect air resistance. Acceleration due to gravity is {gravity}. ",
+    "question": "A ball is launched at {speed} at an angle of {angle} above the horizontal. It lands at its initial height. Find its horizontal range. Neglect air resistance. Acceleration due to gravity is {gravity}. ",
     "answer": "The range is {distance}."
   },
   {
@@ -124,7 +124,7 @@
         "unit": "s"
       }
     },
-    "problem": "A capacitor of capacitance {capacitance} discharges through a {resistance} resistor. How long does it take for its stored energy to fall to {fraction} of its initial value?",
+    "question": "A capacitor of capacitance {capacitance} discharges through a {resistance} resistor. How long does it take for its stored energy to fall to {fraction} of its initial value?",
     "answer": "Since $E=CU^2/2$ and $U=U_0 e^{-t/(RC)}$, the energy fraction after time $t$ is $E/E_0=e^{-2t/(RC)}$. Solving for $t$ gives {time}."
   },
   {
@@ -143,12 +143,12 @@
         "unit": "mm"
       },
       "solar_const": {
-        "formula": "1000",
+        "value": 1000,
         "format": ".0f",
         "unit": "W m<sup>&minus;2</sup>"
       },
       "angle": {
-        "formula": "0.5",
+        "value": 0.5,
         "format": ".1f",
         "unit": "°"
       },
@@ -158,7 +158,7 @@
         "unit": "W m<sup>&minus;2</sup>"
       }
     },
-    "problem": "On a cloudless day, with the Sun at its zenith, the irradiance at the ground due to direct solar radiation is {solar_const}. What irradiance is achieved at the focus of an aberration-free lens with a focal length of {focal_length} and a diameter of {diameter} The angular diameter of the Sun is {angle}.",
+    "question": "On a cloudless day, with the Sun at its zenith, the irradiance at the ground due to direct solar radiation is {solar_const}. What irradiance is achieved at the focus of an aberration-free lens with a focal length of {focal_length} and a diameter of {diameter}. The angular diameter of the Sun is {angle}.",
     "answer": "Irradiance is {irradiance}."
   }
 ]

@@ -36,6 +36,32 @@ class CompilerTests(unittest.TestCase):
         self.assertIn("<math", preview[3]["templates"][1])
         self.assertIn("4.73&times;10<sup>6</sup>", preview[4]["templates"][1])
 
+    def test_constant_values(self):
+        item = {"topic":"Test", "difficulty":1, "problem":"{label} {x} {n}", "answer":"{y}",
+                "variables":{"label":{"value":"<b>North</b>"}, "x":{"value":1.25, "format":".1f", "unit":"m"},
+                             "n":{"value":2.0, "format":"d"}, "y":{"formula":"n*x"}}}
+        preview = compiler.compile_bank(item, exhaustive=True, preview=True)[0]
+        self.assertEqual(preview["templates"], ["<b>North</b> 1.2&nbsp;m 2", "2.5"])
+        self.assertEqual(compiler.variant_count(preview), 1)
+        item["answer"] = "$x=@{x}$"
+        self.assertIn("@{x}", compiler.compile_bank(item)[0]["templates"][1])
+        item["answer"] = "$x=@{label}$"
+        with self.assertRaisesRegex(ValueError, "only numbers"):
+            compiler.compile_bank(item)
+        item["answer"] = "{y}"
+        item["variables"]["y"]["formula"] = "label + 1"
+        with self.assertRaises(ValueError):
+            compiler.compile_bank(item)
+
+    def test_invalid_constant_values(self):
+        invalid = [{"value":v} for v in (None, True, [], {"x":1}, float("inf"), float("nan"), "<img>")]
+        invalid.extend([{"value":"text", "unit":"m"}, {"value":"text", "format":"g"},
+                        {"value":1, "random":[1,2]}, {"value":1, "choices":[1]},
+                        {"value":1, "formula":"1"}, {"value":1.5, "format":"d"}])
+        for spec in invalid:
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                compiler.compile_bank(dict(self.cyclist, variables={"x":spec}, problem="{x}", answer="{x}"))
+
     def test_random_ranges(self):
         item = {"topic":"Distance", "difficulty":1, "title":"Travel",
                 "problem":"{x}", "answer":"{result}"}
@@ -54,6 +80,31 @@ class CompilerTests(unittest.TestCase):
             compiler.validate_range("x",spec)
             self.assertEqual(spec["limits"],limits)
         self.assertEqual(compiler.sample_range({"random":[1,2]},0.123456789),1.123456789)
+
+    def test_check_crosses_ranges_with_choices(self):
+        inputs = {"x":{"random":[1,3]}, "y":{"random":[10,20]},
+                  "gas":{"choices":[{"mass":2}, {"mass":4}]}, "scale":{"value":5}}
+        rows = list(compiler.combinations(inputs, exhaustive=True))
+        self.assertEqual(len(rows), 18)
+        self.assertEqual({(r["x"], r["y"], r["gas.mass"], r["scale"]) for r in rows},
+                         {(x, y, m, 5) for x in (1,2,3) for y in (10,15,20) for m in (2,4)})
+
+    def test_check_deduplicates_rounded_and_fixed_samples(self):
+        inputs = {"x":{"random":[1.01,2.99], "format":".0f"},
+                  "y":{"random":[0,1], "format":"d"}, "z":{"random":[7,7]}}
+        for name, spec in inputs.items():
+            compiler.validate_range(name, spec)
+        rows = list(compiler.combinations(inputs, exhaustive=True))
+        self.assertEqual(rows, [{"x":2, "y":0, "z":7}, {"x":2, "y":1, "z":7}])
+
+    def test_check_reports_failure_at_mixed_range_positions(self):
+        item = {"topic":"optics", "difficulty":1, "problem":"{f} {d}", "answer":"{image}",
+                "variables":{"f":{"random":[10,20]}, "d":{"random":[15,25]},
+                             "image":{"formula":"1 / (1/f - 1/d)"}}}
+        compiler.compile_bank(item)
+        self.assertEqual(compiler.compile_bank(item, preview=True)[0]["templates"], ["15 20", "60"])
+        with self.assertRaisesRegex(ValueError, r"problem 1.*'f': 15.*'d': 15.*division by zero"):
+            compiler.compile_bank(item, exhaustive=True)
 
     def test_invalid_ranges(self):
         item = {"topic":"Test", "difficulty":1, "title":"Invalid range",

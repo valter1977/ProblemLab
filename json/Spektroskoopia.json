@@ -36,7 +36,7 @@
         "formula": "1e7 / (E_2 - E_1)"
       }
     },
-    "problem": "Aatomi energiatasemete skeemil on näidatud kaks energiataset {E_1} ja {E_2}. Kui suure lainepikkusega valgus on resonantsis üleminekuga nende energiaseisundite vahel?",
+    "question": "Aatomi energiatasemete skeemil on näidatud kaks energiataset {E_1} ja {E_2}. Kui suure lainepikkusega valgus on resonantsis üleminekuga nende energiaseisundite vahel?",
     "answer": "Resonantse kiirguse lainepikkus on {wavelength}."
   },
   {
@@ -68,7 +68,7 @@
         "format": ".1f", "unit": "nm"
       }
     },
-    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Algselt on aatom ergastatud tasemele {E_2}. Millised on mõeldavad kiirguse lainepikkused?",
+    "question": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Algselt on aatom ergastatud tasemele {E_2}. Millised on mõeldavad kiirguse lainepikkused?",
     "answer": "Kiirguse võimalikud lainepikkused on {WL_1} ja {WL_2}."
   },
   {
@@ -88,7 +88,7 @@
         "formula": "100 * (1 - exp(-(100 * alpha) * (1e-6 * thickness)))"
       }
     },
-    "problem": "Valgus langeb risti ainekihile paksusega {thickness}. Aine neeldumistegur valguse lainepikkusel on {alpha}. Arvestamata peegeldumist kummalgi pinnal, kui suur osa langevast valgusest neeldub selles ainekihis?",
+    "question": "Valgus langeb risti ainekihile paksusega {thickness}. Aine neeldumistegur valguse lainepikkusel on {alpha}. Arvestamata peegeldumist kummalgi pinnal, kui suur osa langevast valgusest neeldub selles ainekihis?",
     "answer": "Pealelangevast valgusest neeldub {absorbed}."
   },
   {
@@ -112,7 +112,7 @@
         "format": ".3g"
       }
     },
-    "problem": "Monokromaatne valguskiirte kimp levib risti läbi kahe järjestikuse neelava ainekihi. Esimeses kihis on neeldumisteguri ja paksuse korrutis {product_1}, teises kihis {product_2}. Kõigi keskkondade murdumisnäitajad on lähedased. Kui suur osa langevast valgusest neeldub kummaski kihis?",
+    "question": "Monokromaatne valguskiirte kimp levib risti läbi kahe järjestikuse neelava ainekihi. Esimeses kihis on neeldumisteguri ja paksuse korrutis {product_1}, teises kihis {product_2}. Kõigi keskkondade murdumisnäitajad on lähedased. Kui suur osa langevast valgusest neeldub kummaski kihis?",
     "answer": "Esimeses kihis neeldub {absorbed_1}, teises {absorbed_2}."
   },
   {
@@ -139,7 +139,7 @@
         "format": ".3g", "unit": "THz"
       }
     },
-    "problem": "Laserkiir lainepikkusega {incident} hajub teatud molekulidel. Hajunud kiirguse spektris täheldatakse nõrka täiendavat spektrijoont lainepikkusel {scattered}. Eeldades, et see on tingitud Raman-hajumisest, kui suur on molekuli võnkesagedus (THz)?",
+    "question": "Laserkiir lainepikkusega {incident} hajub teatud molekulidel. Hajunud kiirguse spektris täheldatakse nõrka täiendavat spektrijoont lainepikkusel {scattered}. Eeldades, et see on tingitud Raman-hajumisest, kui suur on molekuli võnkesagedus (THz)?",
     "answer": "Molekuli võnkesagedus on {wavenumbers} ehk {frequency}."
   },
   {
@@ -166,7 +166,7 @@
         "format": ".3g", "unit": "nm"
       }
     },
-    "problem": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud iga {spacing} tagant. Võrele järgneb koondav lääts fookuskaugusega {focal_length}. Viimase fokaaltasandis paikneb CCD sensor laiusega {sensor_width}. Võre töötab esimeses difraktsioonijärgus ja difrageerunud valgus kulgeb enam-vähem risti võrega. Mitme nanomeetri laiune spektrivahemik on korraga nähtav CCD vaateväljas?",
+    "question": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud iga {spacing} tagant. Võrele järgneb koondav lääts fookuskaugusega {focal_length}. Viimase fokaaltasandis paikneb CCD sensor laiusega {sensor_width}. Võre töötab esimeses difraktsioonijärgus ja difrageerunud valgus kulgeb enam-vähem risti võrega. Mitme nanomeetri laiune spektrivahemik on korraga nähtav CCD vaateväljas?",
     "answer": "CCD vaateväli on {spectral_range}"
   },
   {
@@ -196,7 +196,7 @@
         "format": ".3g", "unit": "nm"
       }
     },
-    "problem": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud tihedusega {density} ja mis töötab {order} järgus. Seadme fookuskaugus on {focal_length}. Kui suur on seadme nominaalne lahtusvõime, kui pilu laius on {slit}? Võib eeldada, et difrageerunud valgus kulgeb enam-vähem risti võrega.",
+    "question": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud tihedusega {density} ja mis töötab {order} järgus. Seadme fookuskaugus on {focal_length}. Kui suur on seadme nominaalne lahtusvõime, kui pilu laius on {slit}? Võib eeldada, et difrageerunud valgus kulgeb enam-vähem risti võrega.",
     "answer": "Lahutusvõime on {resol}."
   },
   {
@@ -223,7 +223,7 @@
         "formula": "current / responsivity"
       }
     },
-    "problem": "Fotodioodile suunatakse laserkiir lainepikkusega {wavelength}. Selle tulemusena fotodiood annab välja voolu {current}. Eeldades, et fotodiood on ideaalne, kui suur on dioodile langeva valguse võimsus?",
+    "question": "Fotodioodile suunatakse laserkiir lainepikkusega {wavelength}. Selle tulemusena fotodiood annab välja voolu {current}. Eeldades, et fotodiood on ideaalne, kui suur on dioodile langeva valguse võimsus?",
     "answer": "Kiirguse võimsus on {flux}."
   },
   {
@@ -254,7 +254,7 @@
         "format": ".2e", "unit": "cm<sup>2</sup>"
       }
     },
-    "problem": "Kristallitüki paksus on {thickness}. Kasvatamise käigus viidi kristalli teatud lisandiaatomeid, mille arv ruumalaühikus on {conc}. Sellise kristalli läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse, aga ilma lisanditeta kristalli läbilaskvuseks saadi {reference}. Kui suur on lisandiaatomi neeldumisristlõige sellel lainepikkusel?",
+    "question": "Kristallitüki paksus on {thickness}. Kasvatamise käigus viidi kristalli teatud lisandiaatomeid, mille arv ruumalaühikus on {conc}. Sellise kristalli läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse, aga ilma lisanditeta kristalli läbilaskvuseks saadi {reference}. Kui suur on lisandiaatomi neeldumisristlõige sellel lainepikkusel?",
     "answer": "Neeldumisristlõige on {abs_cross_section}."
   },
   {
@@ -281,7 +281,7 @@
         "format": ".2e", "unit": "s<sup>&minus;1</sup>"
       }
     },
-    "problem": "Fotoelektronkordistiga mõõdetakse ülinõrka monokromaatset kiirgust, mille lainepikkus on {wavelength} ja võimsus (mis jõuab fotokatoodile) on {power} (1 pW = 10<sup>&minus;12</sup> W). Fotoefekti kvantsaagis sellel lainepikkusel on {qy}. Keskmiselt, mitu vooluimpulssi loendatakse igas sekundis detektori väljundis?",
+    "question": "Fotoelektronkordistiga mõõdetakse ülinõrka monokromaatset kiirgust, mille lainepikkus on {wavelength} ja võimsus (mis jõuab fotokatoodile) on {power} (1 pW = 10<sup>&minus;12</sup> W). Fotoefekti kvantsaagis sellel lainepikkusel on {qy}. Keskmiselt, mitu vooluimpulssi loendatakse igas sekundis detektori väljundis?",
     "answer": "Impulsside arv {rate}"
   },
   {
@@ -301,7 +301,7 @@
         "format": ".3g"
       }
     },
-    "problem": "Spektrit mõõdetakse fotoelektronkordistiga, mis töötab footonloendusrežiimis. Kui valguse tugevus kasvab {light} korda ja signaali kogumise aega suurendatakse täiendavalt {time} korda, siis mitu korda paraneb signaal-müra suhe? Võib eeldada, et pimesignaal on tühine.",
+    "question": "Spektrit mõõdetakse fotoelektronkordistiga, mis töötab footonloendusrežiimis. Kui valguse tugevus kasvab {light} korda ja signaali kogumise aega suurendatakse täiendavalt {time} korda, siis mitu korda paraneb signaal-müra suhe? Võib eeldada, et pimesignaal on tühine.",
     "answer": "Signaal-müra suhe paraneb {snr} korda."
   },
   {
@@ -330,7 +330,7 @@
         "formula": "signal / noise"
       }
     },
-    "problem": "Fotoelektronkordisti töötab footonloendusrežiimis. Nõrka fluorestsentskiirgust mõõtes loendatakse impulsse kiirusega {count}. Pimedas on näit {dark}. Milline oleks signaal-müra suhe, kui signaali kogumisaeg oleks {time}?",
+    "question": "Fotoelektronkordisti töötab footonloendusrežiimis. Nõrka fluorestsentskiirgust mõõtes loendatakse impulsse kiirusega {count}. Pimedas on näit {dark}. Milline oleks signaal-müra suhe, kui signaali kogumisaeg oleks {time}?",
     "answer": "Signaal-müra suhe oleks {snr}."
   },
   {
@@ -358,7 +358,7 @@
         "format": ".3g", "unit": "µM"
       }
     },
-    "problem": "Tundmatu kontsentratsiooniga lahus kallati küvetti, kus lahuse kihi paksus oli {path}. Läbilaskvusteguriks mõõdeti {transm}. Mõõtes identses küvetis puhast lahustit, saadi tulemuseks {reference}. On teada, et analüüdi molaarne neelduvus on {absorptivity}. Leidke lahuse kontsentratsioon!",
+    "question": "Tundmatu kontsentratsiooniga lahus kallati küvetti, kus lahuse kihi paksus oli {path}. Läbilaskvusteguriks mõõdeti {transm}. Mõõtes identses küvetis puhast lahustit, saadi tulemuseks {reference}. On teada, et analüüdi molaarne neelduvus on {absorptivity}. Leidke lahuse kontsentratsioon!",
     "answer": "Lahuse kontsentratsioon on {conc}."
   },
   {
@@ -386,7 +386,7 @@
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "problem": "{gas.molecule} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta kui vesiniku asemel oleks deuteerium!",
+    "question": "{gas.molecule} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta kui vesiniku asemel oleks deuteerium!",
     "answer": "Neeldumisriba sagedus on {expected}."
   },
   {
@@ -422,7 +422,7 @@
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "problem": "{gas.name} molekul, koosnedes levinuimatest isotoopidest {gas.dominant} ja {gas.other}, neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta vähemlevinud isotoobi {gas.replace} korral!",
+    "question": "{gas.name} molekul, koosnedes levinuimatest isotoopidest {gas.dominant} ja {gas.other}, neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta vähemlevinud isotoobi {gas.replace} korral!",
     "answer": "Neeldumisriba sagedus on {expected}."
   },
   {
@@ -430,15 +430,15 @@
     "topic": "Molvib", "difficulty": 4,
     "variables": {
       "frequency": {
-        "formula": "2328",
+        "value": 2328,
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "expected": {
-        "formula": "2289",
+        "value": 2289,
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "problem": "Vedela lämmastiku Raman-spektris on näha hajumispiik sagediseö {frequency}, mis omistatakse <sup>14</sup>N<sub>2</sub> molekulii võnkumisele (<sup>14</sup>N on domineeriv lämmastiku isotoop). Samas esineb väheses koguses ka <sup>15</sup>N<sup>14</sup>N molekule. Kus võiks asuda selliste molekulide Raman-piik?",
+    "question": "Vedela lämmastiku Raman-spektris on näha hajumispiik sagediseö {frequency}, mis omistatakse <sup>14</sup>N<sub>2</sub> molekulii võnkumisele (<sup>14</sup>N on domineeriv lämmastiku isotoop). Samas esineb väheses koguses ka <sup>15</sup>N<sup>14</sup>N molekule. Kus võiks asuda selliste molekulide Raman-piik?",
     "answer": "Sagedus on {expected}."
   },
   {
@@ -462,7 +462,7 @@
         "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "problem": "Toonitud (lisandeid sisaldava) klaasplaadi paksus on {thickness} ja selle läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse läbipaistva (lisanditeta) klaasplaadi läbilaskvusteguriks saadi {reference}. Arvuta toonitud klaasi neeldumistegur!",
+    "question": "Toonitud (lisandeid sisaldava) klaasplaadi paksus on {thickness} ja selle läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse läbipaistva (lisanditeta) klaasplaadi läbilaskvusteguriks saadi {reference}. Arvuta toonitud klaasi neeldumistegur!",
     "answer": "Neeldumistegur on {alpha}."
   },
   {
@@ -478,7 +478,7 @@
         "format": ".3g"
       }
     },
-    "problem": "Valgustundlikud elemendid CCD kiibis koguvad fotoelektrone, mis tekivad valguse neeldumisel (sisemine fotoefekt). Oletagem, et CCD piksel suudab mahutada kõige rohkem {electrons} elektroni. Kui suur oleks siis maksimaalne signaal-müra suhe ühekordsel eksponeerimisel?",
+    "question": "Valgustundlikud elemendid CCD kiibis koguvad fotoelektrone, mis tekivad valguse neeldumisel (sisemine fotoefekt). Oletagem, et CCD piksel suudab mahutada kõige rohkem {electrons} elektroni. Kui suur oleks siis maksimaalne signaal-müra suhe ühekordsel eksponeerimisel?",
     "answer": "Signaal-müra suhe oleks {snr}."
   }
 ]

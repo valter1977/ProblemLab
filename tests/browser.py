@@ -58,7 +58,7 @@ def exercise(page, path):
 
     page.fill("#min", "5")
     page.click("#listAll")
-    expect(page.locator("#examTitle")).to_have_text("Total 5 problems in the set")
+    expect(page.locator("#examTitle")).to_have_text("The set contains 5 problems")
     expect(headings).to_have_text(titles)
     expect(questions).to_have_count(5)
     for button in page.locator(".reveal").all():
@@ -81,7 +81,7 @@ def exercise(page, path):
         const open = window.decryptSet;
         window.decryptSet = async (...args) => {
             const data = await open(...args);
-            Object.assign(data.config, {language:"et", spread_evenly:false, default_count:1});
+            Object.assign(data.config, {language:"et", max_difficulty:2, spread_evenly:false, default_count:1});
             for (const problem of data.problems) delete problem.title;
             return data;
         };
@@ -95,6 +95,7 @@ def exercise(page, path):
     page.click("button[type=reset]")
     expect(page.locator("#spread")).not_to_be_checked()
     page.fill("#max", "10")
+    expect(page.locator("#generate")).to_be_enabled()
     page.click("#generate")
     expect(page.locator("#examTitle")).to_have_text("Eksam · 1 ülesanne")
     expect(headings).to_have_text([""])
@@ -103,6 +104,7 @@ def exercise(page, path):
     expect(page.locator(".reveal")).to_have_text("Peida vastus")
     page.click("#relock")
     expect(page.locator("html")).to_have_attribute("lang", "en")
+    expect(page.locator("#guideButton")).to_have_text("User guide")
     expect(page.locator("#guideTitle")).to_have_text("Quick guide")
     assert not errors, errors
     print(f"Passed {path.name}")
