@@ -149,6 +149,20 @@ const ExamSelection = (() => {
     return result;
   }
 
+  function sampleRange(spec, random) {
+    const [low, high] = spec.random;
+    const fraction = random();
+    // Weighted interpolation also works if high - low would overflow.
+    let value = low * (1 - fraction) + high * fraction;
+    if (spec.format) {
+      const fmt = spec.format === "d" ? ".0f" : spec.format;
+      value = Number(format(value, fmt));
+    }
+    const [first, last] = spec.limits || spec.random;
+    const rounded = Math.min(last, Math.max(first, value));
+    return rounded === 0 ? 0 : rounded;
+  }
+
   function instantiate(problem, random) {
     const {inputs, outputs, steps, templates} = problem;
     const env = Object.create(null);
@@ -167,11 +181,15 @@ const ExamSelection = (() => {
       }
     }
 
-    const names = Object.keys(inputs);
+    const names = [];
+    for (const [name, spec] of Object.entries(inputs)) {
+      if (spec.random) env[name] = sampleRange(spec, random);
+      else names.push(name);
+    }
     const size = names.reduce((s,k)=>s*inputs[k].choices.length,1);
     if (size <= 4294967296) {
       // Decode one seeded index in mixed radix to preserve earlier exam seeds.
-      let index = Math.floor(random()*size);
+      let index = names.length ? Math.floor(random()*size) : 0;
       for (const key of names.reverse()) {
         const values = inputs[key].choices;
         bind(key, values[index % values.length]);

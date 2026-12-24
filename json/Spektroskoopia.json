@@ -3,20 +3,20 @@
     "title": "Energianivood",
     "topic": "Spektraalkoordinaat", "difficulty": 2,
     "variables": {
-      "energy_lower": {
-        "choices": [915, 1162, 1627, 1784],
+      "E_1": {
+        "random": [900, 1800],
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
-      "energy_upper": {
-        "choices": [13560, 15332, 16033, 17280],
+      "E_2": {
+        "random": [13000, 18080],
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "wavelength": {
         "format": ".1f", "unit": "nm",
-        "formula": "1e7 / (energy_upper - energy_lower)"
+        "formula": "1e7 / (E_2 - E_1)"
       }
     },
-    "problem": "Aatomi energiatasemete skeemil on näidatud kaks energiataset {energy_lower} ja {energy_upper}. Kui suure lainepikkusega valgus on resonantsis üleminekuga nende energiaseisundite vahel?",
+    "problem": "Aatomi energiatasemete skeemil on näidatud kaks energiataset {E_1} ja {E_2}. Kui suure lainepikkusega valgus on resonantsis üleminekuga nende energiaseisundite vahel?",
     "answer": "Resonantse kiirguse lainepikkus on {wavelength}."
   },
   {
@@ -24,19 +24,19 @@
     "topic": "Spektraalkoordinaat", "difficulty": 3,
     "variables": {
       "E_0": {
-        "choices": [0],
+        "formula": "0",
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "E_1": {
-        "choices": [915, 980, 10310, 12200],
+        "random": [900, 13000],
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "E_2": {
-        "choices": [18900, 21740, 22505, 23240],
+        "random": [18000, 24000],
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "E_3": {
-        "choices": [29080, 31300, 33160, 35200],
+        "random": [29000, 36000],
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
       "WL_1": {
@@ -48,19 +48,19 @@
         "format": ".1f", "unit": "nm"
       }
     },
-    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Millised on mõeldavad kiirguse lainepikkused?",
-    "answer": "Võimalikud lainepikkused on {WL_1} ja {WL_2}."
+    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Alselt on aatom ergastatud tasemele {E_2}. Millised on mõeldavad kiirguse lainepikkused?",
+    "answer": "Kiirguse võimalikud lainepikkused on {WL_1} ja {WL_2}."
   },
   {
     "title": "Neeldumine",
     "topic": "Neeldumisseadus", "difficulty": 2,
     "variables": {
       "thickness": {
-        "choices": [12, 25, 30, 45],
+        "random": [10, 50],
         "format": ".3g", "unit": "µm"
       },
       "alpha": {
-        "choices": [314, 432, 563, 618],
+        "random": [300, 700],
         "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
       },
       "absorbed": {
@@ -76,11 +76,11 @@
     "topic": "Neeldumisseadus", "difficulty": 4,
     "variables": {
       "product_1": {
-        "choices": [0.29, 0.37, 0.45, 0.61],
+        "random": [0.25, 0.65],
         "format": ".2f"
       },
       "product_2": {
-        "choices": [0.33, 0.39, 0.52, 0.59],
+        "random": [0.3, 0.6],
         "format": ".2f"
       },
       "absorbed_1": {
@@ -101,10 +101,10 @@
     "variables": {
       "incident": {
         "choices": [514.5, 532, 633, 780],
-        "format": ".1f", "unit": "nm"
+        "format": ".4g", "unit": "nm"
       },
       "shift": {
-        "choices": [14, 19, 32, 46]
+        "random": [15, 45]
       },
       "scattered": {
         "formula": "incident + shift",
@@ -188,7 +188,7 @@
         "format": ".0f", "unit": "nm"
       },
       "current": {
-        "choices": [3.2, 5.7, 8.3, 11.5],
+        "random": [3, 12],
         "format": ".3g", "unit": "mA"
       },
       "frequency": {
@@ -219,11 +219,11 @@
         "format": ".2e", "unit": "cm<sup>&minus;3</sup>"
       },
       "transm": {
-        "choices": [0.08, 0.12, 0.32, 0.45],
+        "random": [0.1, 0.45],
         "format": ".3g"
       },
       "reference": {
-        "choices": [0.82, 0.86, 0.9, 0.93],
+        "random": [0.82, 0.93],
         "format": ".3g"
       },
       "alpha": {
@@ -246,11 +246,11 @@
         "format": ".0f", "unit": "nm"
       },
       "power": {
-        "choices": [0.016, 0.032, 0.076, 0.12],
+        "random": [0.01, 0.2],
         "format": ".3g", "unit": "pW"
       },
       "qy": {
-        "choices": [8.5, 16, 23, 32],
+        "random": [10, 30],
         "format": ".3g", "unit": "%"
       },
       "frequency": {
@@ -289,11 +289,11 @@
     "topic": "Poisson", "difficulty": 4,
     "variables": {
       "count": {
-        "choices": [7100, 8450, 9100, 10300],
+        "random": [7000, 11000],
         "format": ".0f", "unit": "s<sup>&minus;1</sup>"
       },
       "dark": {
-        "choices": [1860, 2350, 2900, 3300],
+        "random": [1800, 3300],
         "format": ".0f", "unit": "s<sup>&minus;1</sup>"
       },
       "time": {
@@ -322,23 +322,23 @@
         "format": ".3g", "unit": "cm"
       },
       "absorptivity": {
-        "choices": [1.5e4, 2.1e4, 2.8e4, 4.2e4],
-        "format": ".2e", "unit": "M<sup>&minus;1</sup>&nbsp;cm<sup>&minus;1</sup>"
+        "random": [1.5e4, 4.5e4],
+        "format": ".1e", "unit": "M<sup>&minus;1</sup>&nbsp;cm<sup>&minus;1</sup>"
       },
       "transm": {
-        "choices": [0.18, 0.25, 0.32, 0.39],
-        "format": ".3g"
+        "random": [0.15, 0.4],
+        "format": ".2f"
       },
       "reference": {
-        "choices": [0.82, 0.87, 0.9, 0.93],
-        "format": ".3g"
+        "random": [0.82, 0.93],
+        "format": ".2f"
       },
       "conc": {
         "formula": "-1e6 * log10(transm / reference) / path / absorptivity",
         "format": ".3g", "unit": "µM"
       }
     },
-    "problem": "Tundmatu kontsentratsiooniga lahus kallati küvetti, kus lahuse kihi paksus oli {path}. Selle läbilaskvusteguriks saadi {transm}. Mõõtes identses küvetis puhast lahustit, saadi tulemuseks {reference}. On teada, et analüüdi molaarne neelduvus on {absorptivity}. Leidke lahuse kontsentratsioon!",
+    "problem": "Tundmatu kontsentratsiooniga lahus kallati küvetti, kus lahuse kihi paksus oli {path}. Läbilaskvusteguriks mõõdeti {transm}. Mõõtes identses küvetis puhast lahustit, saadi tulemuseks {reference}. On teada, et analüüdi molaarne neelduvus on {absorptivity}. Leidke lahuse kontsentratsioon!",
     "answer": "Lahuse kontsentratsioon on {conc}."
   },
   {
@@ -430,11 +430,11 @@
         "format": ".1f", "unit": "mm"
       },
       "transm": {
-        "choices": [5.3, 7.2, 9.1, 14.7],
+        "random": [5, 15],
         "format": ".1f", "unit": "%"
       },
       "reference": {
-        "choices": [82, 87, 90, 93],
+        "random": [82, 93],
         "format": ".1f", "unit": "%"
       },
       "alpha": {

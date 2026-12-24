@@ -45,7 +45,7 @@ python compile_set.py --remove "General Physics"
 python compile_set.py --remove "General Chemistry"
 ```
 
-- `--check` explicitly evaluates every combination in Python without saving. This optional exhaustive check can take a long time. Normal compilation validates all input values and tests only the first independent combination. `--preview` also prints the first compiled question and answer for each problem as HTML.
+- `--check` evaluates all discrete combinations without saving. For each combination it samples the random ranges together at their midpoints, lower bounds and upper bounds. This optional exhaustive check can take a long time. Normal compilation validates all input values and tests the first discrete combination with ranges at their midpoints. `--preview` also prints the first compiled question and answer for each problem as HTML.
 - Each compilation updates just the named entry in `web/sets.js`. The other sets retain their passwords. Updating an existing name requires `--replace`. Supply the original password or choose a new one.
 - `--remove` deletes the named entry from the local catalog. Keep a backup of your editable sources. The compiled catalog cannot recover a lost password. Anyone who unlocks a new set can inspect its formula logic.
 - `--catalog PATH` selects an alternative catalog for any command. The default website reads the file named `sets.js` next to `index.html`.
@@ -79,8 +79,9 @@ Use a UTF-8 JSON object for one problem or an array of objects for a set.
 An optional `title` supplies a student-facing heading. Every problem has a `topic`, integer `difficulty`, an ordered `variables` object, and two strings named `problem` and `answer`. Use an empty object for a fixed question. Both strings may reference any defined variable using `{name}`.
 
 - Use `choices` for independent alternatives. The browser samples one value from each list.
+- Use `random` for a seeded numerical draw between two bounds.
 - Use `formula` for a single numerical expression referencing constants and previously defined variables. Keep the keys in dependency order. Do not sort them alphabetically. Assignments, multiple statements, forward references and cycles are rejected.
-- Use optional `format` and `unit` fields for display. Calculations use unrounded values. Helper variables need never appear in the text.
+- Use optional `format` and `unit` fields for display. Only explicitly formatted random draws are rounded before calculations. Helper variables need never appear in the text.
 - An optional `comment` on any variable stays in the source file. The compiler omits it from the encrypted data.
 
 The complete `examples/raman.json` example is available in the **Ramani nihe** demo. Its two lists generate 16 combinations. The remaining three quantities are calculated in order.
@@ -131,6 +132,29 @@ The complete `examples/raman.json` example is available in the **Ramani nihe** d
 }
 ```
 
+### Random numerical ranges
+
+Give each variable exactly one of `choices`, `random` or `formula`. A range uses two finite numbers in ascending order. Equal bounds give a constant. Each variable gets one independent draw per problem, shared by every occurrence in the question, solution and formulas. Reusing the seed and settings reproduces those draws.
+
+```json
+{
+  "topic": "Waves",
+  "difficulty": 2,
+  "variables": {
+    "frequency": {"random": [200, 600], "format": ".1f", "unit": "Hz"},
+    "wavelength": {"formula": "343 / frequency", "format": ".3g", "unit": "m"}
+  },
+  "problem": "A sound wave has a frequency of {frequency}. Find its wavelength at a sound speed of 343&nbsp;m/s.",
+  "answer": "The wavelength is {wavelength}."
+}
+```
+
+The browser samples uniformly over the continuous interval, then rounds using the specified format before evaluating formulas. Use `.0f` or `d` for whole numbers, `.1f` for tenths, `.3g` for three significant digits, or `.2e` for scientific notation with two decimal places. Rounding a continuous draw can make endpoint values less frequent. Use `choices` to give each listed value equal probability.
+
+The compiler finds the first and last representable values inside the bounds and rejects empty ranges. For example, `[1.01, 1.99]` with `.1f` gives values from 1.1 through 1.9. Omit `format` to keep the full draw for calculations and use the standard `.6g` display. Choose an explicit format whenever the student should calculate from the exact displayed data.
+
+The Python preview uses the midpoint. The optional range checks sample three positions and cannot cover every possible draw.
+
 ### Strings and records
 
 A `choices` list contains either numbers, HTML strings, or records. Use a string directly in the question or answer, for example `"direction": {"choices": ["north", "south"]}` and `{direction}`. Text uses the same HTML rules as the templates. Formulas and LaTeX value slots require numbers.
@@ -162,7 +186,7 @@ Use the same field names and types in each record. Fields hold numbers or string
 
 ### Numbers, units and calculations
 
-- Calculations use the original numbers. Pick inputs that display at the intended precision. The compiler does not infer unit conversions. In the photodiode example, the formula converts nanometres to metres. A/W has the same numerical value as mA/mW.
+- Calculations with discrete choices use the original numbers. Pick inputs that display at the intended precision. The compiler does not infer unit conversions. In the photodiode example, the formula converts nanometres to metres. A/W has the same numerical value as mA/mW.
 - Use Python formats such as `.0f` for whole numbers, `.2f` for two decimal places, `.3g` for three significant figures with trailing zeros removed, and `.2e` for scientific notation. The default is `.6g`. Integer inputs also accept `d`. Units are optional and separated by a nonbreaking space.
 - Scientific notation renders as 1.6 × 10⁻¹⁹ in questions and solutions. Formats `e` and `E` always use powers of ten. General formats `g` and `G` switch to them when the rounded exponent is below −4 or at least the precision. Explicit fixed-point formats remain fixed. Units follow the exponent.
 - Use variable names such as `mass` and `heat_capacity`. The compiler accepts numeric literals, previous names, parentheses, unary signs, `+`, `-`, `*`, `/`, `%` and `**` for powers.

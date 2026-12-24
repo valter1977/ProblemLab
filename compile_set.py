@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 import base64
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
 import functools
 import getpass
 import hashlib
@@ -259,16 +260,70 @@ class RecordFields(ast.NodeTransformer):
         return ast.copy_location(ast.Name(id=key, ctx=ast.Load()), node)
 
 
-def combinations(inputs):
-    columns = [spec["choices"] for spec in inputs.values()]
-    for values in itertools.product(*columns):
+def inward_limit(value, fmt, direction):
+    """First displayable number at or inside one end of the range."""
+    if fmt is None or value == 0:
+        return value
+    mode = fmt[-1].lower()
+    precision = int(fmt[1:-1]) if fmt.startswith(".") else 6
+    x = Decimal(str(value))
+    if mode == "d":
+        places = 0
+    elif mode == "f":
+        places = precision
+    else:
+        significant = precision + 1 if mode == "e" else max(precision, 1)
+        places = significant - 1 - x.adjusted()
+    with localcontext() as ctx:
+        ctx.prec = max(32, x.adjusted() + places + 2)
+        rounded = x.quantize(Decimal(1).scaleb(-places), rounding=direction)
+    return int(rounded) if mode == "d" else float(rounded)
+
+
+def validate_range(name, spec):
+    bounds = spec["random"]
+    if not isinstance(bounds, list) or len(bounds) != 2:
+        raise ValueError(f"{name}.random requires [minimum, maximum]")
+    low, high = map(number, bounds)
+    if low > high:
+        raise ValueError(f"{name}.random minimum exceeds maximum")
+    fmt = spec.get("format")
+    if fmt == "d" and max(abs(low), abs(high)) > 2**53 - 1:
+        raise ValueError(f"{name}.random exceeds the safe integer range")
+    first = inward_limit(low, fmt, ROUND_CEILING)
+    last = inward_limit(high, fmt, ROUND_FLOOR)
+    if first > last:
+        raise ValueError(f"{name}.random contains no value matching format {fmt!r}")
+    if first != low or last != high:
+        spec["limits"] = [first, last]
+
+
+def sample_range(spec, fraction):
+    low, high = spec["random"]
+    value = low * (1 - fraction) + high * fraction
+    fmt = spec.get("format")
+    if fmt == "d":
+        value = round(value)
+    elif fmt:
+        value = float(format(value, fmt))
+    first, last = spec.get("limits", spec["random"])
+    return min(max(value, first), last)
+
+
+def combinations(inputs, exhaustive):
+    choices = {k: v["choices"] for k, v in inputs.items() if "choices" in v}
+    ranges = {k: v for k, v in inputs.items() if "random" in v}
+    fractions = (0.5, 0, 1) if ranges and exhaustive else (0.5,)
+    for values in itertools.product(*choices.values()):
         env = {}
-        for name, value in zip(inputs, values):
+        for name, value in zip(choices, values):
             if isinstance(value, dict):
                 env.update({f"{name}.{key}": part for key, part in value.items()})
             else:
                 env[name] = value
-        yield env
+        for fraction in fractions:
+            samples = {k: sample_range(v, fraction) for k, v in ranges.items()}
+            yield {**env, **samples}
 
 
 def encode_expr(node):
@@ -325,7 +380,9 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
         if not re.fullmatch(r"[a-zA-Z_]\w*", name) or name in CONSTANTS or name in FUNCTIONS:
             raise ValueError(f"invalid or reserved name {name!r}")
     for name, spec in specs.items():
-        check_fields(spec, "format unit choices formula comment")
+        check_fields(spec, "format unit choices random formula comment")
+        if len(spec.keys() & {"choices", "random", "formula"}) != 1:
+            raise ValueError(f"{name} requires exactly one of choices, random or formula")
         spec = {k:v for k,v in spec.items() if k != "comment"}
         if not re.fullmatch(r"(?:\.\d{1,2})?[eEfFgG]|d", spec.get("format", ".6g")):
             raise ValueError(f"bad numeric format for {name}")
@@ -334,8 +391,6 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
             raise ValueError(f"unit of {name} must be text")
         MarkupCheck().check(unit)
         if "formula" in spec:
-            if "choices" in spec:
-                raise ValueError(f"{name} cannot have both formula and choices")
             formula = require_text(spec["formula"], f"{name}.formula")
             try:
                 expr = ast.parse(formula, mode="eval").body
@@ -350,7 +405,11 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
             display_specs[name] = calculated[name]
             available.add(name)
         else:
-            schema = choice_schema(name, spec)
+            if "random" in spec:
+                validate_range(name, spec)
+                schema = {name: float}
+            else:
+                schema = choice_schema(name, spec)
             sampled[name] = spec
             fields.update(schema)
             for key, kind in schema.items():
@@ -358,7 +417,7 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
                 if kind is float:
                     available.add(key)
     first = None
-    for index, row in enumerate(combinations(sampled), start=1):
+    for index, row in enumerate(combinations(sampled, exhaustive), start=1):
         try:
             env = {**CONSTANTS, **row}
             for name, expr in steps:
@@ -414,8 +473,9 @@ def compile_bank(source, *, exhaustive=False, preview=False):
 
 
 def variant_count(problem):
-    return math.prod(
-        len(spec["choices"]) for spec in problem["inputs"].values())
+    if any("random" in spec for spec in problem["inputs"].values()):
+        return None
+    return math.prod(len(spec["choices"]) for spec in problem["inputs"].values())
 
 
 def seal(problems, name, password, demo=False):
@@ -469,7 +529,7 @@ def main():
     parser.add_argument("--replace", action="store_true", help="permit replacing a set with this name")
     parser.add_argument("--demo", action="store_true", help="PUBLIC example only, use the public password 'demo'")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--check", action="store_true", help="validate all variants without saving")
+    group.add_argument("--check", action="store_true", help="check all discrete combinations and sample random ranges without saving")
     group.add_argument("--preview", action="store_true", help="print one variant per problem without saving")
     group.add_argument("--list", action="store_true", help="list public set names")
     group.add_argument("--remove", metavar="NAME", help="remove a set from the catalog")
@@ -496,8 +556,10 @@ def main():
         parser.error("choose a catalog separate from the source")
     name = require_text(args.name if args.name is not None else args.source.stem, "set name")
     problems = compile_bank(read_source(args.source), exhaustive=args.check, preview=args.preview)
+    counts = [variant_count(problem) for problem in problems]
+    summary = "random ranges" if None in counts else f"{sum(counts)} variants"
     print(f"{len(problems)} problems, {len({x['topic'].casefold() for x in problems})} topics, "
-          f"{sum(variant_count(x) for x in problems)} variants")
+          f"{summary}")
     if args.preview:
         for i, item in enumerate(problems, start=1):
             print(f"\n{i}. {item['title'] or item['topic']} ({item['difficulty']})")

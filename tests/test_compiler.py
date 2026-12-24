@@ -32,6 +32,36 @@ class CompilerTests(unittest.TestCase):
         self.assertNotIn("variants",data[0])
         self.assertIn("{flux}",data[0]["templates"][1])
 
+    def test_random_ranges(self):
+        item = {"topic":"Distance", "difficulty":1, "title":"Travel",
+                "problem":"{x}", "answer":"{result}"}
+        for fmt, expected, result in [
+                (".1f", "12.3", "123"), (".2g", "12", "120"),
+                (".2e", "1.23&times;10<sup>1</sup>", "123"), ("d", "12", "120")]:
+            item["variables"] = {"x":{"random":[10,14.68],"format":fmt},
+                                 "result":{"formula":"10*x"}}
+            compiled = compiler.compile_bank(item, preview=True, exhaustive=True)[0]
+            self.assertEqual(compiled["templates"], [expected,result])
+            self.assertIsNone(compiler.variant_count(compiled))
+        for bounds, fmt, limits in [
+                ([1.01,1.99],".1f",[1.1,1.9]), ([-1.99,-1.01],".1f",[-1.9,-1.1]),
+                ([9.81,10.99],".2g",[9.9,10]), ([1.001e-9,1.099e-9],".2e",[1.01e-9,1.09e-9])]:
+            spec = {"random":bounds,"format":fmt}
+            compiler.validate_range("x",spec)
+            self.assertEqual(spec["limits"],limits)
+        self.assertEqual(compiler.sample_range({"random":[1,2]},0.123456789),1.123456789)
+
+    def test_invalid_ranges(self):
+        item = {"topic":"Test", "difficulty":1, "title":"Invalid range",
+                "problem":"{x}", "answer":"{x}"}
+        invalid = [{"random":x} for x in [None, 42, [1], [1,2,3], [3,2],
+                                            ["1",2], [False,1], [1,float("inf")]]]
+        invalid.extend([{"random":[1,2],"formula":"2"}, {"random":[1,2],"choices":[1]},
+                        {"random":[1.01,1.09],"format":".1f"}])
+        for spec in invalid:
+            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError,"Invalid range"):
+                compiler.compile_bank(dict(item,variables={"x":spec}))
+
     def test_large_product(self):
         item = self.example[0]
         for i in range(10):

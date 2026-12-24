@@ -157,3 +157,40 @@ test("two record draws and a string choice are independent",()=>{
   assert.equal(new Set(draws.map(([q])=>q)).size,8);
   assert.deepEqual(draws[7],["B 3 <math><mn>7</mn></math>","21"]);
 });
+
+test("random draws are rounded once before use in formulas and templates", () => {
+  const problem = {
+    inputs: {x: {random:[200,600],format:".1f"}, gas:{choices:[{m:2},{m:3}]}},
+    outputs: {y:{format:".4f"}}, steps:[["y",["Mult","x","gas.m"]]],
+    templates:["{x} <math>@{x}</math> {gas.m}", "{y}"]
+  };
+  const draws = [0.123456789, 0.75];
+  assert.deepEqual(select.instantiate(problem,()=>draws.shift()),
+    ["249.4 <math><mn>249.4</mn></math> 3","748.2000"]);
+  assert.equal(draws.length,0);
+});
+
+test("ranges respect precision, bounds and seeded replay", () => {
+  const p = {
+    topic:"test", difficulty:1,
+    inputs:{x:{random:[-2,2]}}, outputs:{y:{format:".9f"}},
+    steps:[["y","x"]],templates:["{x}","{y}"]
+  };
+  for (const [fmt,expected] of [[".2g","1.500000000"],[".2e","1.510000000"],
+      [".1f","1.500000000"],["d","2.000000000"],[undefined,"1.506172844"]]) {
+    p.inputs.x.format=fmt;
+    assert.equal(select.instantiate(p,()=>0.876543211)[1],expected);
+  }
+  p.inputs.x={random:[1.01,1.99],limits:[1.1,1.9],format:".1f"};
+  assert.equal(select.instantiate(p,()=>0)[0],"1.1");
+  assert.equal(select.instantiate(p,()=>0.99999)[0],"1.9");
+  const results=new Set();
+  for(let i=0;i<50;i++){
+    const settings={min:1,max:1,count:1,seed:String(i)};
+    const exam=select.select([p],settings);
+    assert.deepEqual(exam,select.select([p],settings));
+    assert.deepEqual(select.listAll([p],settings.seed),select.listAll([p],settings.seed));
+    results.add(exam[0].question);
+  }
+  assert.ok(results.size>3);
+});
