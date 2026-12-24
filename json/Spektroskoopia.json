@@ -1,5 +1,25 @@
 [
   {
+    "config": {
+      "name": "Spektroskoopia",
+      "language": "et",
+      "topics": [
+        "Spektraalkoordinaat",
+        "Neeldumisseadus",
+        "Raman",
+        "Dispersioon",
+        "Fotoefekt",
+        "Poisson",
+        "Molvib",
+        "Beer"
+      ],
+      "min_difficulty": 1,
+      "max_difficulty": 5,
+      "default_count": 3,
+      "spread_evenly": true
+    }
+  },
+  {
     "title": "Energianivood",
     "topic": "Spektraalkoordinaat", "difficulty": 2,
     "variables": {
@@ -48,7 +68,7 @@
         "format": ".1f", "unit": "nm"
       }
     },
-    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Alselt on aatom ergastatud tasemele {E_2}. Millised on mõeldavad kiirguse lainepikkused?",
+    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Algselt on aatom ergastatud tasemele {E_2}. Millised on mõeldavad kiirguse lainepikkused?",
     "answer": "Kiirguse võimalikud lainepikkused on {WL_1} ja {WL_2}."
   },
   {

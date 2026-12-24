@@ -6,8 +6,76 @@
   const min = byId("min"), max = byId("max"), count = byId("count"), seed = byId("seed");
   const options = byId("options"), list = byId("problems");
   const selected = () => catalog[set.selectedIndex];
-  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
-  let problems = [], low, high, session = 0;
+  // Static English labels come from the single HTML layout. Only bundled
+  // translation strings may supply markup, never values from the catalog.
+  const labels = Array.from(document.querySelectorAll("[data-i18n]"));
+  const english = Object.fromEntries(labels.map(el => [el.dataset.i18n, el.innerHTML]));
+  const languages = {
+    en: {
+      ...english,
+      page: "Exam generator", close: "Close guide", seedLabel: "Random seed",
+      placeholder: "Random seed (optional)", pick: "Pick a random seed",
+      reuse: "Use this seed in exam settings", printHint: "Print questions without answers",
+      difficulty: "Difficulty", show: "Show answer", hide: "Hide answer",
+      problems: n => n + (n === 1 ? " problem" : " problems"),
+      topics: n => n + (n === 1 ? " topic" : " topics"),
+      capacity: topics => topics + " available · One per topic",
+      exam: total => "Exam · " + total, all: total => "The set contains " + total,
+      limits: "Use positive whole numbers for both difficulty limits.",
+      order: "Minimum difficulty cannot exceed the maximum.",
+      noMatches: "No problems in this range. Widen the limits.",
+      invalidCount: n => "Choose a whole number from 1 to " + n + " for this range.",
+      calculation: "Couldn’t calculate the answer. Check the input combination and formula."
+    },
+    et: {
+      page: "Eksami koostamine", guide: "Juhend", close: "Sulge juhend",
+      lock: "Lukusta kogu", settings: "Eksami seaded", reset: "Lähtesta",
+      count: "Ülesannete arv", min: "Min raskusaste", max: "Max raskusaste",
+      spread: "Jaota ühtlaselt", generate: "Genereeri",
+      list: "Kuva kõik", clear: "Tühjenda", ready: "Valmis eksamit koostama",
+      empty: "Vali seaded ja vajuta <strong>Genereeri</strong>.<br>Iga ülesanne käsitleb eri teemat.",
+      seed: "Seeme", seedLabel: "Juhuarvugeneraatori seeme",
+      placeholder: "Seeme (valikuline)", pick: "Vali juhuslik seeme",
+      reuse: "Kasuta seda seemet eksami seadetes", print: "Prindi eksam",
+      printHint: "Prindi ülesanded ilma vastusteta", difficulty: "Raskusaste",
+      show: "Näita vastust", hide: "Peida vastus",
+      problems: n => n + (n === 1 ? " ülesanne" : " ülesannet"),
+      topics: n => n + (n === 1 ? " teema" : " teemat"),
+      capacity: topics => "Valikus on " + topics + " · Üks ülesanne teema kohta",
+      exam: total => "Eksam · " + total, all: total => "Kogus on " + total,
+      limits: "Mõlemad raskusastmed peavad olema positiivsed täisarvud.",
+      order: "Minimaalne raskusaste ei tohi ületada maksimaalset raskusastet.",
+      noMatches: "Selles vahemikus pole ülesandeid. Laienda vahemikku.",
+      invalidCount: n => "Vali ülesannete arv vahemikus 1 kuni " + n + ".",
+      calculation: "Vastust ei saanud arvutada. Kontrolli lähteandmeid ja valemit.",
+      guideOpen: "Ülesandekogu avamine",
+      openHelp: "Vali kogu ja sisesta parool. Näidiskogude parool on <strong>demo</strong>. Kogu vahetamiseks vajuta <strong>Lukusta kogu</strong>.",
+      guideBuild: "Eksami koostamine",
+      buildHelp: "Tühjade väljade korral kasutatakse kogu vaikeväärtusi. Nupp <strong>Lähtesta</strong> taastab vaikeseaded. Igast teemast valitakse kuni üks ülesanne. Juhuslikuks valikuks etteantud vahemikus eemalda märge <strong>Jaota raskusastmed ühtlaselt</strong>.",
+      listHelp: "Nupp <strong>Kuva kõik</strong> näitab iga ülesande üht varianti algses järjekorras. Nupp <strong>Tühjenda</strong> eemaldab ülesanded ekraanilt ja säilitab seaded.",
+      guideRepeat: "Valiku kordamine",
+      repeatHelp: "Sama kogu, samade seadete ja sama seemnega saad samad ülesanded ja arvväärtused. Tühi seemneväli annab iga kord uue valiku. Seemne taaskasutamiseks klõpsa selle väärtusel eksami kohal.",
+      guidePrint: "Kontrollimine ja printimine",
+      printHelp: "Nupp <strong>Näita vastust</strong> avab ülesande vastuse. Nupp <strong>Prindi eksam</strong> prindib ülesanded ilma vastuste, teemade ja raskusastmeteta. Igaüks, kes kogu avab, saab kõiki vastuseid vaadata."
+    }
+  };
+  let ui = languages.en;
+  function setLanguage(code) {
+    const language = Object.hasOwn(languages, code) ? code : "en";
+    ui = languages[language];
+    document.documentElement.lang = language;
+    document.title = "ProblemLab · " + ui.page;
+    for (const label of labels) label.innerHTML = ui[label.dataset.i18n];
+    byId("closeGuide").setAttribute("aria-label", ui.close);
+    seed.placeholder = ui.placeholder;
+    seed.setAttribute("aria-label", ui.seedLabel);
+    byId("diceButton").title = ui.pick;
+    byId("diceButton").setAttribute("aria-label", ui.pick);
+    byId("reuseSeed").title = ui.reuse;
+    byId("print").title = ui.printHint;
+  }
+
+  let problems = [], defaults = {}, highest, session = 0;
 
   function showPassword(visible) {
     const button = byId("seePassword");
@@ -50,9 +118,11 @@
     showPassword(false);
     byId("unlockError").textContent = "";
     setBusy(true);
-    let data;
+    let data, config;
     try {
-      data = await operation;
+      const payload = await operation;
+      data = Array.isArray(payload) ? payload : payload.problems;
+      config = payload.config ?? {};
       if (!Array.isArray(data) || !data.length) throw new Error("Empty set");
     } catch {
       if (current !== session) return;
@@ -64,17 +134,24 @@
     if (current !== session) return;
     setBusy(false);
     problems = data;
-    low = high = data[0].difficulty;
+    defaults = config;
+    setLanguage(defaults.language ?? "en");
+    let lowest = data[0].difficulty;
+    highest = lowest;
     for (const p of data) {
-      low = Math.min(low, p.difficulty);
-      high = Math.max(high, p.difficulty);
+      lowest = Math.min(lowest, p.difficulty);
+      highest = Math.max(highest, p.difficulty);
     }
-    const topics = ExamSelection.group(data, low, high).length;
+    const topics = ExamSelection.group(data, lowest, highest).length;
     byId("course").textContent = entry.name;
-    byId("summary").textContent = [plural(problems.length, "problem"), plural(topics, "topic"),
-      "Difficulty " + low + (low === high ? "" : "–" + high)].join("  ·  ");
-    min.placeholder = String(low);
-    max.placeholder = String(high);
+    const range = lowest === highest ? String(lowest) : lowest + "–" + highest;
+    byId("summary").textContent = [ui.problems(problems.length), ui.topics(topics),
+      ui.difficulty + " " + range].join("  ·  ");
+    min.placeholder = String(defaults.min_difficulty ?? 1);
+    min.max = defaults.max_difficulty ?? highest;
+    max.placeholder = String(defaults.max_difficulty ?? highest);
+    max.max = defaults.max_difficulty ?? highest;
+    byId("spread").defaultChecked = defaults.spread_evenly ?? true;
     options.reset();
     updateSettings();
     byId("entrance").hidden = true;
@@ -86,7 +163,10 @@
   function lock() {
     ++session;
     problems = [];
-    low = high = undefined;
+    defaults = {};
+    highest = undefined;
+    byId("spread").defaultChecked = true;
+    setLanguage("en");
     clearResults();
     for (const id of ["course", "summary", "configError", "capacity"]) {
       byId(id).textContent = "";
@@ -106,23 +186,23 @@
 
   function updateSettings() {
     if (!problems.length) return;
-    const first = min.value === "" ? low : min.valueAsNumber;
-    const last = max.value === "" ? high : max.valueAsNumber;
+    const first = min.value === "" ? (defaults.min_difficulty ?? 1) : min.valueAsNumber;
+    const last = max.value === "" ? (defaults.max_difficulty ?? highest) : max.valueAsNumber;
     const available = ExamSelection.group(problems, first, last).length;
-    const defaultCount = Math.min(5, available);
+    const defaultCount = Math.min(defaults.default_count ?? 5, available);
     count.placeholder = String(defaultCount);
     const n = count.value === "" ? defaultCount : count.valueAsNumber;
     let message = "";
-    if ([min, max].some(x => !x.validity.valid) || ![first,last].every(Number.isSafeInteger)) {
-      message = "Use whole numbers for both difficulty limits.";
+    if ([min, max].some(x => !x.validity.valid) || ![first,last].every(n => Number.isSafeInteger(n) && n >= 1)) {
+      message = ui.limits;
     } else if (first > last) {
-      message = "Minimum difficulty cannot exceed the maximum.";
+      message = ui.order;
     } else if (!available) {
-      message = "No problems in this range. Widen the limits.";
+      message = ui.noMatches;
     } else if (!count.validity.valid || !Number.isSafeInteger(n) || n < 1 || n > available) {
-      message = "Choose a whole number from 1 to " + available + " for this range.";
+      message = ui.invalidCount(available);
     }
-    byId("capacity").textContent = plural(available, "topic") + " available · One per topic";
+    byId("capacity").textContent = ui.capacity(ui.topics(available));
     byId("configError").textContent = message;
     byId("generate").disabled = !!message;
     if (!message) return {min:first, max:last, count:n, spread:byId("spread").checked};
@@ -171,16 +251,17 @@
     const heading = li.querySelector(".topic");
     heading.textContent = problem.title || "";
     heading.hidden = !problem.title;
-    li.querySelector(".level").textContent = "Difficulty " + problem.difficulty;
+    li.querySelector(".level").textContent = ui.difficulty + " " + problem.difficulty;
     renderText(li.querySelector(".question"), problem.question);
     const answer = li.querySelector(".answer"), button = li.querySelector("button");
+    button.querySelector("span").textContent = ui.show;
     answer.id = "answer-" + index;
     button.setAttribute("aria-controls", answer.id);
     button.addEventListener("click", () => {
       if (!answer.hasChildNodes()) renderText(answer, problem.answer);
       answer.hidden = !answer.hidden;
       button.setAttribute("aria-expanded", String(!answer.hidden));
-      button.querySelector("span").textContent = answer.hidden ? "Show answer" : "Hide answer";
+      button.querySelector("span").textContent = answer.hidden ? ui.show : ui.hide;
     });
     return li;
   }
@@ -202,14 +283,16 @@
         : ExamSelection.listAll(problems, drawSeed);
     } catch (error) {
       clearResults();
-      byId("configError").textContent = error.message;
+      byId("configError").textContent = error.problemTitle
+        ? error.problemTitle + " — " + ui.calculation : ui.calculation;
       return;
     }
     list.replaceChildren(...exam.map(renderProblem));
     byId("empty").hidden = true;
     byId("exam").hidden = false;
-    const total = plural(exam.length, "problem");
-    byId("examTitle").textContent = settings ? "Exam · " + total : "Total " + total + " in the set";
+    const total = ui.problems(exam.length);
+    byId("examTitle").textContent = settings ? ui.exam(total) : ui.all(total);
+    byId("seedContainer").style.display = settings ? '' : 'none';
     byId("reuseSeed").textContent = drawSeed;
     byId("examTitle").focus({preventScroll:true});
     if (matchMedia("(max-width:840px)").matches || byId("exam").getBoundingClientRect().top < 0) {

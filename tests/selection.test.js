@@ -8,44 +8,40 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const root = path.join(__dirname, "..");
 
-// Use fresh temporary demo data. Tests also work after the public samples are removed.
-const catalog = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", [
+// Compile the actual source without reading or overwriting the deployed catalog.
+const entry = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", [
   "import compile_set as c, json",
   "from pathlib import Path",
-  "print(json.dumps([c.seal(c.compile_bank(c.read_source(Path('examples')/(s+'.json'))),s,'demo',True) for s in ('physics','chemistry','raman')]))"
+  "config, bank = c.compile_source(c.read_source(Path('examples/physics.json')))",
+  "print(json.dumps(c.seal(bank, config['name'], 'demo', True, config=config)))"
 ].join("\n")], {cwd:root, encoding:"utf8"}));
 
-test("Web Crypto can decrypt both Python sets and rejects a wrong password", async () => {
-  const [p,c] = await Promise.all(catalog.map(entry => decryptSet(entry, "demo")));
-  assert.equal(p.length, 10);
-  assert.equal(c.length, 7);
-  assert.match(select.instantiate(p[0],()=>0)[1], /10.4&nbsp;mW/);
-  assert.match(select.instantiate(c[1],()=>0)[0], /<sub>3<\/sub>/);
-  await assert.rejects(decryptSet(catalog[0], "wrong"));
+test("Web Crypto opens the configured Physics set and rejects a wrong password", async () => {
+  const {config, problems} = await decryptSet(entry, "demo");
+  assert.equal(entry.name, "Physics");
+  assert.deepEqual(config, {language:"en", default_count:3, spread_evenly:true});
+  assert.equal(problems.length, 5);
+  assert.equal(select.group(problems,1,5).length, 3);
+  await assert.rejects(decryptSet(entry, "wrong"));
 });
 
-test("repeatable draws include the order, problem and input variant", async () => {
-  const p = await decryptSet(catalog[0], "demo");
+test("repeatable draws respect the difficulty range and actual topic capacity", async () => {
+  const {problems} = await decryptSet(entry, "demo");
   for (const spread of [false,true]) {
     const results = new Set();
     for (let i=0; i<100; i++) {
-      const settings = {min:2,max:4,count:4,seed:String(i),spread};
-      const exam = select.select(p,settings);
-      assert.deepEqual(exam,select.select(p,settings));
-      assert.equal(exam.length,4);
-      assert.equal(new Set(exam.map(x=>x.topic)).size,4);
-      assert.ok(exam.every(x=>x.difficulty>=2 && x.difficulty<=4));
-      for (const item of exam) {
-        assert.ok(p.some(x=>x.topic===item.topic && x.difficulty===item.difficulty &&
-          pairs(x).some(([question, answer])=>question===item.question && answer===item.answer)));
-      }
+      const settings = {min:2,max:4,count:3,seed:String(i),spread};
+      const exam = select.select(problems,settings);
+      assert.deepEqual(exam,select.select(problems,settings));
+      assert.deepEqual(exam.map(x=>x.difficulty).sort(),[2,3,4]);
+      assert.deepEqual(exam.map(x=>x.topic).sort(),["circuits","mechanics","optics"]);
       results.add(JSON.stringify(exam));
     }
     assert.ok(results.size > 20);
   }
-  assert.throws(()=>select.select(p,{min:3,max:3,count:3,seed:"A"}),RangeError);
-  const exam = select.select(p,{min:1,max:5,count:8,seed:"0",spread:true});
-  assert.equal(new Set(exam.map(x=>x.topic)).size,8);
+  for (const [min,max,count] of [[1,5,4],[1,3,3],[3,3,2]]) {
+    assert.throws(()=>select.select(problems,{min,max,count,seed:"A"}),RangeError);
+  }
 });
 
 test("balanced difficulty matches the optimum even with competing topics", () => {
@@ -66,12 +62,16 @@ test("all shipped browser scripts parse", () => {
   }
 });
 
-test("documented seed reproduces the example as question one", async () => {
-  const p = await decryptSet(catalog[0], "demo");
-  const [first] = select.select(p, {min:1,max:5,count:5,seed:"85",spread:true});
-  assert.equal(first.topic,"Photoeffect");
-  assert.match(first.question,/380&nbsp;nm.*3.2&nbsp;mA/);
-  assert.match(first.answer,/0.306&nbsp;mA\/mW.*10.4&nbsp;mW/);
+test("seeded exam and full listing use different topic rules", async () => {
+  const {problems,config} = await decryptSet(entry,"demo");
+  const exam = select.select(problems,{min:1,max:5,count:config.default_count,
+    seed:"85",spread:config.spread_evenly});
+  assert.deepEqual(exam.map(x=>x.title),["Discharging a capacitor","Sun","Speed of a cyclist"]);
+  assert.ok(exam[2].answer.includes("33.1&nbsp;km"));
+  const all = select.listAll(problems,"85");
+  assert.deepEqual(all,select.listAll(problems,"85"));
+  assert.deepEqual(all.map(x=>x.title),["Speed of a cyclist","Thin lens","Ballistics",
+    "Discharging a capacitor","Sun"]);
 });
 
 function pairs(p) {
@@ -79,28 +79,34 @@ function pairs(p) {
   return Array.from({length:size}, (_,i)=>select.instantiate(p,()=>(i+0.5)/size));
 }
 
-test("all photodiode combinations are calculated on demand", async () => {
-  const [p] = await decryptSet(catalog[0],"demo");
+test("all 18 capacitor choices produce the correct discharge time", async () => {
+  const {problems} = await decryptSet(entry,"demo");
+  const p = problems.find(x=>x.topic==="circuits");
   assert.equal(p.variants,undefined);
   const variants = pairs(p);
-  assert.equal(variants.length,16);
+  assert.equal(variants.length,18);
   variants.forEach(([q,a],i)=>{
-    const wavelength = [380,450,560,680][Math.floor(i/4)];
-    const current = [3.2,5.7,8.3,11.5][i%4];
-    assert.ok(q.includes(wavelength+"&nbsp;nm") && q.includes(current+"&nbsp;mA"));
-    const flux=Number((current*1239.841984332/wavelength).toPrecision(3));
-    assert.ok(a.includes(flux+"&nbsp;mW"));
+    const r = [10,22,47][Math.floor(i/6)];
+    const c = [47,100][Math.floor(i/3)%2];
+    const f = [20,35,60][i%3];
+    assert.ok(q.includes(r.toFixed(1)+"&nbsp;kΩ") && q.includes(c+"&nbsp;µF"));
+    assert.ok(q.includes(f+"&nbsp;%"));
+    assert.ok(a.includes("<math"));
+    const t = r*c*0.0005*Math.log(100/f);
+    assert.ok(a.endsWith(" "+Number(t.toPrecision(3))+"&nbsp;s."));
   });
-  p.inputs.wavelength.choices=[0];
+  p.inputs.fraction.choices=[0];
   assert.throws(()=>select.instantiate(p,()=>0),/Undefined numerical/);
 });
 
-test("linked data stay paired and math slots use the chosen value",async()=>{
-  const bank=await decryptSet(catalog[0],"demo");
-  const lens=pairs(bank[6]);
-  assert.equal(lens.length,4);
-  assert.ok(lens[1][0].includes("36&nbsp;cm") && lens[1][0].includes("15&nbsp;cm"));
-  assert.ok(pairs(bank[9])[2][0].includes("<mn>5</mn>"));
+test("cyclist speed and lens offset feed derived variables",async()=>{
+  const {problems} = await decryptSet(entry,"demo");
+  const [q,a] = select.instantiate(problems[0],()=>0);
+  assert.ok(q.includes("1.20&nbsp;km") && q.includes("288&nbsp;s"));
+  assert.ok(a.includes("15.0&nbsp;km h<sup>&minus;1</sup>"));
+  const [lens,answer] = select.instantiate(problems[1],()=>0);
+  assert.ok(lens.includes("20&nbsp;cm") && lens.includes("10&nbsp;cm"));
+  assert.ok(answer.includes("20&nbsp;cm") && answer.endsWith("is -1."));
 });
 
 test("scientific HTML for inputs, calculated outputs and MathML",()=>{
@@ -115,36 +121,31 @@ test("scientific HTML for inputs, calculated outputs and MathML",()=>{
   assert.equal(a,"6.40&times;10<sup>2</sup>&nbsp;J &minus;3.0&times;10<sup>&minus;3</sup> <math><mrow><mn>1.6</mn><mo>×</mo><msup><mn>10</mn><mn>−19</mn></msup></mrow></math>");
 });
 
-test("Raman question and both outputs agree for all 16 draws", async()=>{
-  const [p] = await decryptSet(catalog[2],"demo");
-  assert.deepEqual(Object.keys(p.inputs),["incident","shift"]);
-  const draws = pairs(p);
+test("degree conversion works for ballistics and all 16 solar lens choices", async()=>{
+  const {problems} = await decryptSet(entry,"demo");
+  const [q,a] = select.instantiate(problems[2],()=>0);
+  assert.ok(q.includes("25&nbsp;m") && q.includes("30&nbsp;°"));
+  assert.equal(a,"The range is 55.2&nbsp;m.");
+  const draws = pairs(problems[4]);
   assert.equal(draws.length,16);
-  draws.forEach(([q,a],i)=>{
-    const incident=[514.5,532,633,780][Math.floor(i/4)];
-    const shift=[14,19,32,46][i%4];
-    const scattered=incident+shift;
-    const wave=1e7*shift/(incident*scattered);
-    assert.ok(q.includes(incident.toFixed(1)+"&nbsp;nm"));
-    assert.ok(q.includes(scattered.toFixed(1)+"&nbsp;nm"));
-    assert.ok(a.includes(wave.toFixed(1)+"&nbsp;cm<sup>&minus;1</sup>"));
-    assert.ok(a.includes(Number((wave*0.0299792458).toPrecision(3))+"&nbsp;THz"));
+  draws.forEach(([question,answer],i)=>{
+    const focal = [50,75,100,150][Math.floor(i/4)];
+    const diameter = [30,40,50,60][i%4];
+    assert.ok(question.includes("length of "+focal+"&nbsp;mm"));
+    assert.ok(question.includes("diameter of "+diameter+"&nbsp;mm"));
+    const value = 1000*(diameter*360/(Math.PI*focal))**2;
+    const [m,e] = value.toExponential(2).split("e");
+    const formatted = Number(m)+"&times;10<sup>"+Number(e)+"</sup>";
+    assert.ok(answer.includes(" "+formatted+"&nbsp;W"),answer);
   });
 });
 
-test("each molecule retains its molar mass across independent sample masses",async()=>{
-  const chemistry = await decryptSet(catalog[1],"demo");
-  const draws = pairs(chemistry[0]);
-  assert.equal(draws.length,9);
-  const compounds = [["O<sub>2</sub>",32],["NH<sub>3</sub>",17.03],["CO<sub>2</sub>",44.01]];
-  for (const [i,[q,a]] of draws.entries()) {
-    const [label,molarMass] = compounds[Math.floor(i/3)];
-    const mass = [5,12,17.5][i%3];
-    assert.ok(q.includes(label) && a.includes(label));
-    assert.ok(q.includes(molarMass.toFixed(2)+"&nbsp;g/mol"));
-    assert.ok(a.includes(Number((mass/molarMass).toPrecision(3))+"&nbsp;mol"));
-  }
-  assert.ok(pairs(chemistry[3]).some(([q])=>q.includes("N<sub>2</sub>")));
+test("molecule names and molar masses remain paired",()=>{
+  const gas = {choices:[{label:"O<sub>2</sub>",mass:32},{label:"NH<sub>3</sub>",mass:17}]};
+  const p = {inputs:{gas,m:{choices:[32,64]}},outputs:{n:{format:".3g"}},
+    steps:[["n",["Div","m","gas.mass"]]],templates:["{gas.label} {m}","{n}"]};
+  assert.deepEqual(pairs(p),[["O<sub>2</sub> 32","1"],["O<sub>2</sub> 64","2"],
+    ["NH<sub>3</sub> 32","1.88"],["NH<sub>3</sub> 64","3.76"]]);
 });
 
 test("two record draws and a string choice are independent",()=>{

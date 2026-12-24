@@ -222,7 +222,8 @@ const ExamSelection = (() => {
           return number + (spec.unit ? "&nbsp;"+spec.unit : "");
         }));
     } catch (error) {
-      throw Error((problem.title || "Problem") + " — " + error.message + ". Check the input combination and formula.");
+      error.problemTitle = problem.title;
+      throw error;
     }
   }
 

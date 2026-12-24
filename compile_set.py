@@ -28,7 +28,7 @@ DEFAULT_CATALOG = Path(__file__).resolve().parent / "web" / "sets.js"
 PREFIX = "window.problemSets = "
 ITERATIONS = 600_000
 CONSTANTS = {
-    "pi": math.pi, "e": math.e, "speed_of_light": 299792458.0,
+    "pi": math.pi, "e": math.e, "deg": math.pi / 180, "speed_of_light": 299792458.0,
     "planck_const": 6.62607015e-34, "elementary_charge": 1.602176634e-19,
     "avogadro_const": 6.02214076e23, "boltzmann_const": 1.380649e-23,
     "gas_const": 8.31446261815324, "standard_gravity": 9.80665,
@@ -361,8 +361,8 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
     topic = require_text(item["topic"], "topic")
     title = require_text(item["title"], "title") if "title" in item else None
     difficulty = item["difficulty"]
-    if type(difficulty) is not int or abs(difficulty) > 2**31 - 1:
-        raise ValueError("difficulty must be a 32-bit integer")
+    if type(difficulty) is not int or not 1 <= difficulty <= 2**31 - 1:
+        raise ValueError("difficulty must be a positive 32-bit integer")
     specs = item["variables"]
     if not isinstance(specs, dict):
         raise ValueError("variables must be an object")
@@ -439,11 +439,51 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
                 templates=templates)
 
 
+LANGUAGES = {"en", "et"}
+
+
+def validate_config(config):
+    check_fields(config, "name language min_difficulty max_difficulty default_count spread_evenly topics")
+    if "name" in config:
+        require_text(config["name"], "config.name")
+    language = config.get("language", "en")
+    if not isinstance(language, str) or language not in LANGUAGES:
+        raise ValueError("config.language must be one of " + ", ".join(sorted(LANGUAGES)))
+    for key in ("min_difficulty", "max_difficulty", "default_count"):
+        if key in config and (type(config[key]) is not int or not 1 <= config[key] <= 2**53 - 1):
+            raise ValueError(f"config.{key} must be a positive safe integer")
+    if config.get("min_difficulty", 1) > config.get("max_difficulty", math.inf):
+        raise ValueError("config.min_difficulty exceeds config.max_difficulty")
+    if type(config.get("spread_evenly", True)) is not bool:
+        raise ValueError("config.spread_evenly must be true or false")
+    if "topics" in config:
+        topics = config["topics"]
+        if not isinstance(topics, list) or not topics:
+            raise ValueError("config.topics must be a nonempty array of topic names")
+        for topic in topics:
+            if require_text(topic, "config.topics entry") != topic:
+                raise ValueError("remove surrounding whitespace from config.topics entries")
+
+
 def compile_bank(source, *, exhaustive=False, preview=False):
+    """Just the compiled problems, for callers that do not need set metadata."""
+    return compile_source(source, exhaustive=exhaustive, preview=preview)[1]
+
+
+def compile_source(source, *, exhaustive=False, preview=False):
+    config = {}
     if isinstance(source, dict):
         source = [source]
     if not isinstance(source, list) or not source:
         raise ValueError("expected a problem object or a nonempty array of problems")
+    if isinstance(source[0], dict) and "config" in source[0]:
+        check_fields(source[0], "config")
+        config = source[0]["config"]
+        validate_config(config)
+        source = source[1:]
+        if not source:
+            raise ValueError("config must be followed by at least one problem")
+    allowed_topics = set(config.get("topics", []))
     expressions, problems, markers = {}, [], {}
     for index, item in enumerate(source, start=1):
         label = f"problem {index}"
@@ -451,6 +491,12 @@ def compile_bank(source, *, exhaustive=False, preview=False):
             label += f" ({item['title'].strip()!r})"
         local_math = {}
         try:
+            if isinstance(item, dict) and "config" in item:
+                raise ValueError("config is allowed only once as the first array element")
+            if allowed_topics:
+                topic = item["topic"]
+                if not isinstance(topic, str) or topic not in allowed_topics:
+                    raise ValueError(f"topic {topic!r} is missing from config.topics")
             problems.append(compile_problem(item, local_math, markers, exhaustive, preview))
             for tex in local_math:
                 expressions.setdefault(tex, label)
@@ -469,7 +515,7 @@ def compile_bank(source, *, exhaustive=False, preview=False):
                 else:
                     segments.append(part.replace(r"\$", "$"))
             problem["templates"][index] = "".join(segments)
-    return problems
+    return config, problems
 
 
 def variant_count(problem):
@@ -478,7 +524,7 @@ def variant_count(problem):
     return math.prod(len(spec["choices"]) for spec in problem["inputs"].values())
 
 
-def seal(problems, name, password, demo=False):
+def seal(problems, name, password, demo=False, *, config=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     def encode(data):
@@ -489,7 +535,10 @@ def seal(problems, name, password, demo=False):
     salt = secrets.token_bytes(16)
     iv = secrets.token_bytes(12)
     key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS, 32)
-    data = json.dumps(problems, ensure_ascii=False, separators=(",", ":")).encode()
+    # The catalog carries the effective name. The topic whitelist is author-only.
+    settings = {k: v for k, v in (config or {}).items() if k not in ("name", "topics")}
+    payload = {"config": settings, "problems": problems} if settings else problems
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     aad = ("ProblemLab/1\n" + name).encode()
     ciphertext = AESGCM(key).encrypt(iv, data, aad)
     return dict(v=1, name=name, demo=demo, salt=encode(salt), iv=encode(iv), data=encode(ciphertext))
@@ -524,7 +573,7 @@ def save_catalog(path, catalog):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, nargs="?", help="local JSON file containing a problem or a list of problems")
-    parser.add_argument("--name", help="public set name (defaults to the source file stem)")
+    parser.add_argument("--name", help="public set name (overrides config.name, otherwise defaults to the source file stem)")
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="output catalog (default web/sets.js)")
     parser.add_argument("--replace", action="store_true", help="permit replacing a set with this name")
     parser.add_argument("--demo", action="store_true", help="PUBLIC example only, use the public password 'demo'")
@@ -554,8 +603,9 @@ def main():
         parser.error("specify a source file or use --list")
     if args.source.resolve() == path.resolve():
         parser.error("choose a catalog separate from the source")
-    name = require_text(args.name if args.name is not None else args.source.stem, "set name")
-    problems = compile_bank(read_source(args.source), exhaustive=args.check, preview=args.preview)
+    config, problems = compile_source(read_source(args.source), exhaustive=args.check, preview=args.preview)
+    default_name = config.get("name", args.source.stem)
+    name = require_text(args.name if args.name is not None else default_name, "set name")
     counts = [variant_count(problem) for problem in problems]
     summary = "random ranges" if None in counts else f"{sum(counts)} variants"
     print(f"{len(problems)} problems, {len({x['topic'].casefold() for x in problems})} topics, "
@@ -579,7 +629,7 @@ def main():
             parser.error("choose a strong, private password")
         if password != getpass.getpass("Confirm password: "):
             parser.error("passwords differ")
-    entry = seal(problems, name, password, args.demo)
+    entry = seal(problems, name, password, args.demo, config=config)
     catalog[index:index+1] = [entry]
     save_catalog(path, catalog)
     print(f"Saved {name!r} in {path}")

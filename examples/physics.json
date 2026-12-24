@@ -1,317 +1,122 @@
 [
   {
-    "topic": "Photoeffect",
-    "difficulty": 3,
-    "variables": {
-      "wavelength": {
-        "choices": [
-          380,
-          450,
-          560,
-          680
-        ],
-        "format": ".0f",
-        "unit": "nm"
-      },
-      "current": {
-        "choices": [
-          3.2,
-          5.7,
-          8.3,
-          11.5
-        ],
-        "format": ".3g",
-        "unit": "mA"
-      },
-      "frequency": {
-        "formula": "speed_of_light / (wavelength * 1e-9)"
-      },
-      "responsivity": {
-        "formula": "elementary_charge / (planck_const * frequency)",
-        "format": ".3g",
-        "unit": "mA/mW"
-      },
-      "flux": {
-        "formula": "current / responsivity",
-        "format": ".3g",
-        "unit": "mW"
-      }
-    },
-    "problem": "Laser beam of wavelength {wavelength} is incident on a photodiode. As a result, the photodiode yields current {current}. Assuming that the photodiode is ideal, what would be the radiant flux of the incident light?",
-    "answer": "Responsivity of an ideal photodiode at {wavelength} would be {responsivity}. Therefore, the incident radiant flux is {flux}."
+    "config": {
+      "name": "Physics",
+      "language": "en",
+      "topics": [
+        "mechanics",
+        "optics",
+        "circuits",
+        "electromagnetism"
+      ],
+      "default_count": 3,
+      "spread_evenly": true
+    }
   },
   {
-    "topic": "Kinematics",
+    "title": "Speed of a cyclist",
+    "topic": "mechanics",
     "difficulty": 1,
     "variables": {
       "distance": {
-        "format": ".0f",
-        "unit": "m",
-        "choices": [
-          120,
-          180,
-          240
-        ]
+        "choices": [1.2, 1.8, 2.4],
+        "format": ".2f",
+        "unit": "km"
+      },
+      "speed": {
+        "random": [15, 35],
+        "format": ".1f",
+        "unit": "km h<sup>&minus;1</sup>"
       },
       "time": {
-        "format": ".0f",
-        "unit": "s",
-        "choices": [
-          12,
-          15,
-          20
-        ]
-      },
-      "speed": {
-        "formula": "distance / time",
+        "formula": "3600 * distance / speed",
         "format": ".3g",
-        "unit": "m/s"
+        "unit": "s"
       }
     },
-    "problem": "A cyclist covers {distance} in {time} along a straight road. What is the cyclist’s average speed?",
-    "answer": "The average speed is $v = d/t$, giving <strong>{speed}</strong>."
+    "problem": "A cyclist covers {distance} in {time} along a straight road. What is the cyclist's average speed in units of km/h?",
+    "answer": "The average speed is {speed}."
   },
   {
-    "topic": "Circuits",
-    "difficulty": 1,
-    "variables": {
-      "voltage": {
-        "format": ".0f",
-        "unit": "V",
-        "choices": [
-          6,
-          9,
-          12
-        ]
-      },
-      "resistance": {
-        "format": ".0f",
-        "unit": "Ω",
-        "choices": [
-          150,
-          220,
-          330
-        ]
-      },
-      "current": {
-        "formula": "1000 * voltage / resistance",
-        "format": ".3g",
-        "unit": "mA"
-      }
-    },
-    "problem": "A potential difference of {voltage} is applied across a {resistance} resistor. Find the current in milliamperes.",
-    "answer": "From Ohm’s law, $I = U/R$. The current is <strong>{current}</strong>."
-  },
-  {
-    "topic": "Waves",
+    "title": "Thin lens",
+    "topic": "optics",
     "difficulty": 2,
     "variables": {
-      "frequency": {
-        "format": ".0f",
-        "unit": "Hz",
-        "choices": [
-          440,
-          660,
-          880
-        ]
+      "focal_length": {
+        "choices": [10, 12.5, 15, 17.5, 20],
+        "format": ".0f", "unit": "cm"
       },
-      "speed": {
-        "format": ".0f",
-        "unit": "m/s",
-        "choices": [
-          340,
-          343
-        ]
+      "offset": {
+        "random": [10, 20]
       },
-      "wavelength": {
-        "formula": "100 * speed / frequency",
-        "format": ".3g",
-        "unit": "cm"
-      }
-    },
-    "problem": "A tuning fork vibrates at {frequency}. Find the wavelength $\\lambda$ in air if the speed of sound is {speed}. Express the result in centimetres.",
-    "answer": "Using $\\lambda = v/f$ and converting metres to centimetres gives <strong>{wavelength}</strong>."
-  },
-  {
-    "topic": "Energy",
-    "difficulty": 2,
-    "variables": {
-      "mass": {
-        "format": ".2f",
-        "unit": "kg",
-        "choices": [
-          0.25,
-          0.5,
-          0.8
-        ]
+      "object_distance": {
+        "formula": "focal_length + offset", "format": ".0f", "unit": "cm"
       },
-      "speed": {
-        "format": ".1f",
-        "unit": "m/s",
-        "choices": [
-          3,
-          5,
-          8
-        ]
-      },
-      "energy": {
-        "formula": "mass * speed**2 / 2",
-        "format": ".3g",
-        "unit": "J"
-      }
-    },
-    "problem": "A cart of mass {mass} rolls along a level track at {speed}. Calculate its translational kinetic energy.",
-    "answer": "The kinetic energy is $E_\\mathrm{k} = \\frac{1}{2}mv^2$, which gives <strong>{energy}</strong>."
-  },
-  {
-    "topic": "Thermal physics",
-    "difficulty": 3,
-    "variables": {
-      "mass": {
-        "format": ".0f",
-        "unit": "g",
-        "choices": [
-          150,
-          230,
-          400
-        ]
-      },
-      "start": {
-        "format": ".0f",
-        "unit": "°C",
-        "choices": [
-          18,
-          21
-        ]
-      },
-      "end": {
-        "format": ".0f",
-        "unit": "°C",
-        "choices": [
-          60,
-          75
-        ]
-      },
-      "heat": {
-        "formula": "mass * 4.18 * (end - start) / 1000",
-        "format": ".3g",
-        "unit": "kJ"
-      }
-    },
-    "problem": "How much heat is needed to raise the temperature of {mass} of water from {start} to {end}? Assume $c=4.18\\,\\mathrm{J/(g\\,K)}$ and neglect heat loss.",
-    "answer": "The heat absorbed is $Q=mc(T_2-T_1)$. In kilojoules this is <strong>{heat}</strong>."
-  },
-  {
-    "topic": "Geometric optics",
-    "difficulty": 4,
-    "variables": {
-      "lens": {
-        "choices": [
-          {
-            "focal": 10,
-            "position": 15
-          },
-          {
-            "focal": 15,
-            "position": 36
-          },
-          {
-            "focal": 20,
-            "position": 50
-          },
-          {
-            "focal": 25,
-            "position": 60
-          }
-        ]
-      },
-      "focal": {
-        "formula": "lens.focal",
-        "format": ".0f",
-        "unit": "cm"
-      },
-      "position": {
-        "formula": "lens.position",
-        "format": ".0f",
-        "unit": "cm"
-      },
-      "image": {
-        "formula": "1 / (1/focal - 1/position)",
+      "image_distance": {
+        "formula": "1 / (1 / focal_length - 1 / object_distance)",
         "format": ".3g",
         "unit": "cm"
       },
       "magnification": {
-        "formula": "-image / position",
-        "format": ".3g",
-        "unit": ""
+        "formula": "-image_distance / object_distance",
+        "format": ".3g"
       }
     },
-    "problem": "An object is {position} in front of a thin converging lens of focal length {focal}. Determine the image distance and the signed transverse magnification.",
-    "answer": "The thin lens equation $\\frac{1}{f}=\\frac{1}{u}+\\frac{1}{v}$ gives an image distance of <strong>{image}</strong> on the far side. The magnification $m=-v/u$ is <strong>{magnification}</strong>."
+    "problem": "An object is placed {object_distance} in front of a thin converging lens of focal length {focal_length}. Determine the image distance and the signed transverse magnification.",
+    "answer": "The image distance is {image_distance} on the far side. The magnification is {magnification}."
   },
   {
-    "topic": "Kinematics",
-    "difficulty": 4,
+    "title": "Ballistics",
+    "topic": "mechanics",
+    "difficulty": 3,
     "variables": {
+      "gravity": {
+        "formula": "9.81",
+        "format": ".2f",
+        "unit": "m s<sup>&minus;2</sup>"
+      },
       "speed": {
-        "format": ".1f",
-        "unit": "m/s",
-        "choices": [
-          15,
-          20,
-          25
-        ]
+        "random": [25, 35],
+        "format": ".0f",
+        "unit": "m s<sup>&minus;1</sup>"
       },
       "angle": {
+        "random": [30, 55],
         "format": ".0f",
-        "unit": "°",
-        "choices": [
-          30,
-          42,
-          55
-        ]
+        "unit": "°"
       },
       "distance": {
-        "formula": "speed**2 * sin(2 * radians(angle)) / 9.81",
+        "formula": "speed**2 * sin(2 * angle * deg) / gravity",
         "format": ".3g",
         "unit": "m"
       }
     },
-    "problem": "A ball is launched at {speed} at an angle of {angle} above the horizontal. It lands at its initial height. Neglect air resistance and use $g=9.81\\,\\mathrm{m/s^2}$. Find its horizontal range.",
-    "answer": "Combining horizontal motion with the flight time gives $R = v_0^2\\sin(2\\theta)/g$. The range is <strong>{distance}</strong>."
+    "problem": "A ball is launched at {speed} at an angle of {angle} above the horizontal. It lands at its initial height. Find its horizontal range. Neglect air resistance. Acceleration due to gravity is {gravity}. ",
+    "answer": "The range is {distance}."
   },
   {
-    "topic": "Circuits",
-    "difficulty": 5,
+    "title": "Discharging a capacitor",
+    "topic": "circuits",
+    "difficulty": 4,
     "variables": {
       "resistance": {
-        "format": ".0f",
-        "unit": "kΩ",
-        "choices": [
-          10,
-          22,
-          47
-        ]
+        "choices": [10, 22, 47],
+        "format": ".1f",
+        "unit": "kΩ"
       },
       "capacitance": {
+        "choices": [47, 100],
         "format": ".0f",
-        "unit": "µF",
-        "choices": [
-          47,
-          100
-        ]
+        "unit": "µF"        
       },
       "fraction": {
+        "choices": [20, 35, 60],
         "format": ".0f",
-        "unit": "%",
-        "choices": [
-          20,
-          35,
-          60
-        ]
+        "unit": "%"
       },
       "tau": {
-        "formula": "resistance * capacitance * 1e-3"
+        "formula": "resistance * capacitance * 1e-3",
+        "comment": "Time constant in seconds"
       },
       "time": {
         "formula": "-tau * log(fraction / 100) / 2",
@@ -320,40 +125,40 @@
       }
     },
     "problem": "A capacitor of capacitance {capacitance} discharges through a {resistance} resistor. How long does it take for its stored energy to fall to {fraction} of its initial value?",
-    "answer": "Since $E=CU^2/2$ and $U=U_0 e^{-t/(RC)}$, the energy fraction is $E/E_0=e^{-2t/(RC)}$. Solving gives <strong>{time}</strong>."
+    "answer": "Since $E=CU^2/2$ and $U=U_0 e^{-t/(RC)}$, the energy fraction after time $t$ is $E/E_0=e^{-2t/(RC)}$. Solving for $t$ gives {time}."
   },
   {
-    "topic": "Quantum mechanics",
+    "title": "Sun",
+    "topic": "optics",
     "difficulty": 5,
     "variables": {
-      "length": {
-        "format": ".1f",
-        "unit": "nm",
-        "choices": [
-          1.5,
-          2.2,
-          3.8
-        ]
-      },
-      "initial": {
+      "focal_length": {
+        "choices": [50, 75, 100, 150],
         "format": ".0f",
-        "unit": "",
-        "choices": [
-          3,
-          4,
-          5
-        ]
+        "unit": "mm"
       },
-      "delta": {
-        "formula": "planck_const**2 * (initial**2 - 4) / (8 * electron_mass * (length * 1e-9)**2)"
+      "diameter": {
+        "choices": [30, 40, 50, 60],
+        "format": ".0f",
+        "unit": "mm"
       },
-      "wavelength": {
-        "formula": "planck_const * speed_of_light / delta * 1e9",
-        "format": ".4g",
-        "unit": "nm"
+      "solar_const": {
+        "formula": "1000",
+        "format": ".0f",
+        "unit": "W m<sup>&minus;2</sup>"
+      },
+      "angle": {
+        "formula": "0.5",
+        "format": ".1f",
+        "unit": "°"
+      },
+      "irradiance": {
+        "formula": "diameter**2 * solar_const / (angle * deg * focal_length)**2",
+        "format": ".3g",
+        "unit": "W m<sup>&minus;2</sup>"
       }
     },
-    "problem": "An electron in a one-dimensional infinite potential well of width {length} makes a transition from $n=@{initial}$ to $n=2$. Find the wavelength of the emitted photon in vacuum. Use standard physical constants.",
-    "answer": "Use $E_n = n^2 h^2/(8m_\\mathrm{e}L^2)$ and $\\lambda=hc/(E_{@{initial}}-E_2)$. The wavelength is <strong>{wavelength}</strong>."
+    "problem": "On a cloudless day, with the Sun at its zenith, the irradiance at the ground due to direct solar radiation is {solar_const}. What irradiance is achieved at the focus of an aberration-free lens with a focal length of {focal_length} and a diameter of {diameter} The angular diameter of the Sun is {angle}.",
+    "answer": "Irradiance is {irradiance}."
   }
 ]
