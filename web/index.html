@@ -100,11 +100,15 @@
           </div>
           <label class="check"><input type="checkbox" id="spread" checked>Spread evenly</label>
           <div class="field">
-            <input id="seed" placeholder="Random seed (optional)" maxlength="128" spellcheck="false">
+            <input id="seed" aria-label="Random seed" placeholder="Random seed (optional)" maxlength="128" spellcheck="false">
             <button id="diceButton" class="tool" type="button" title="Pick a random seed" aria-label="Pick a random seed"><svg class="icon"><use href="#dice"/></svg></button>
           </div>
           <p class="error" role="alert" id="configError"></p>
           <button type="submit" class="primary" id="generate"><svg class="icon"><use href="#shuffle"/></svg>Generate</button>
+          <div class="result-actions">
+            <button type="button" class="secondary" id="listAll">List all</button>
+            <button type="button" class="secondary" id="clearResults">Clear</button>
+          </div>
         </form>
 
         <div class="output">
@@ -148,7 +152,8 @@
     <h3>Open a set</h3>
     <p>Choose a set and enter its password. For the sample sets, select <strong>Use demo password</strong> or type <strong>demo</strong>. Select <strong>Lock set</strong> to clear your exam and return to the list.</p>
     <h3>Build an exam</h3>
-    <p>Blank limits use the full difficulty range. Leave the count blank for up to five problems. Each topic appears at most once. Turn off <strong>Spread difficulties evenly</strong> for an unrestricted random draw within the range.</p>
+    <p>Blank limits use the full difficulty range. Leave the count blank for up to five problems. Each topic appears at most once. Turn off <strong>Spread evenly</strong> for an unrestricted random draw within the range.</p>
+    <p><strong>List all</strong> shows every problem in source order with one variant each. <strong>Clear</strong> removes the displayed problems and keeps your settings.</p>
     <h3>Repeat a selection</h3>
     <p>Use the same set, settings and seed to reproduce the questions and numbers. With a blank seed, each generation makes a new draw. Select the seed above an exam to reuse it.</p>
     <h3>Check and print</h3>

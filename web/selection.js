@@ -228,12 +228,20 @@ const ExamSelection = (() => {
     } else {
       chosen = topics.slice(0, count).map(pick);
     }
+    return materialize(chosen, random);
+  }
+
+  function listAll(problems, seed) {
+    return materialize(problems, randomFrom(seed));
+  }
+
+  function materialize(chosen, random) {
     return chosen.map(problem => {
       const [question, answer] = instantiate(problem,random);
       return {topic: problem.topic, title: problem.title, difficulty: problem.difficulty, question, answer};
     });
   }
 
-  return { group, select, instantiate };
+  return { group, select, listAll, instantiate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ExamSelection;

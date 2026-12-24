@@ -38,7 +38,7 @@
 
   function setBusy(busy) {
     for (const el of [set, password, unlock, byId("seePassword"), byId("demo")]) el.disabled = busy;
-    unlock.querySelector("span").textContent = busy ? "Unlocking…" : "Unlock set";
+    unlock.querySelector("span").textContent = busy ? "Unlocking…" : "Unlock";
   }
 
   byId("unlockForm").addEventListener("submit", async event => {
@@ -87,14 +87,14 @@
     ++session;
     problems = [];
     low = high = undefined;
-    list.replaceChildren();
-    for (const id of ["course", "summary", "examTitle", "reuseSeed", "configError", "capacity"]) {
+    clearResults();
+    for (const id of ["course", "summary", "configError", "capacity"]) {
       byId(id).textContent = "";
     }
     options.reset();
     min.placeholder = max.placeholder = count.placeholder = "";
-    byId("workspace").hidden = byId("exam").hidden = true;
-    byId("entrance").hidden = byId("empty").hidden = false;
+    byId("workspace").hidden = true;
+    byId("entrance").hidden = false;
     setBusy(false);
     chooseSet();
     window.scrollTo(0, 0);
@@ -122,7 +122,7 @@
     } else if (!count.validity.valid || !Number.isSafeInteger(n) || n < 1 || n > available) {
       message = "Choose a whole number from 1 to " + available + " for this range.";
     }
-    byId("capacity").textContent = plural(available, "topic") + " available";
+    byId("capacity").textContent = plural(available, "topic") + " available · One per topic";
     byId("configError").textContent = message;
     byId("generate").disabled = !!message;
     if (!message) return {min:first, max:last, count:n, spread:byId("spread").checked};
@@ -185,32 +185,52 @@
     return li;
   }
 
-  options.addEventListener("input", updateSettings);
-  options.addEventListener("reset", () => queueMicrotask(updateSettings));
-  options.addEventListener("submit", event => {
-    event.preventDefault();
-    const settings = updateSettings();
-    if (!settings) return;
-    settings.seed = seed.value.trim() || randomSeed();
+  function clearResults() {
+    list.replaceChildren();
+    byId("examTitle").textContent = "";
+    byId("reuseSeed").textContent = "";
+    byId("exam").hidden = true;
+    byId("empty").hidden = false;
+  }
+
+  function showResults(settings) {
+    const drawSeed = seed.value.trim() || randomSeed();
     let exam;
     try {
-      exam = ExamSelection.select(problems, settings);
+      exam = settings
+        ? ExamSelection.select(problems, {...settings, seed: drawSeed})
+        : ExamSelection.listAll(problems, drawSeed);
     } catch (error) {
-      list.replaceChildren();
-      byId("exam").hidden = true;
-      byId("empty").hidden = false;
+      clearResults();
       byId("configError").textContent = error.message;
       return;
     }
     list.replaceChildren(...exam.map(renderProblem));
     byId("empty").hidden = true;
     byId("exam").hidden = false;
-    byId("examTitle").textContent = "Exam · " + plural(exam.length, "problem");
-    byId("reuseSeed").textContent = settings.seed;
+    const total = plural(exam.length, "problem");
+    byId("examTitle").textContent = settings ? "Exam · " + total : "Total " + total + " in the set";
+    byId("reuseSeed").textContent = drawSeed;
     byId("examTitle").focus({preventScroll:true});
     if (matchMedia("(max-width:840px)").matches || byId("exam").getBoundingClientRect().top < 0) {
       byId("exam").scrollIntoView({block:"start"});
     }
+  }
+
+  options.addEventListener("input", updateSettings);
+  options.addEventListener("reset", () => queueMicrotask(updateSettings));
+  options.addEventListener("submit", event => {
+    event.preventDefault();
+    const settings = updateSettings();
+    if (settings) showResults(settings);
+  });
+  byId("listAll").addEventListener("click", () => {
+    updateSettings();
+    showResults(null);
+  });
+  byId("clearResults").addEventListener("click", () => {
+    clearResults();
+    updateSettings();
   });
 
   byId("reuseSeed").addEventListener("click", () => {

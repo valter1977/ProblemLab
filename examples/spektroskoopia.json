@@ -366,7 +366,7 @@
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "problem": "{gas.molecule} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake selle neeldumisriba asukohta kui vesiniku asemel oleks deuteerium!",
+    "problem": "{gas.molecule} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta kui vesiniku asemel oleks deuteerium!",
     "answer": "Neeldumisriba sagedus on {expected}."
   },
   {
