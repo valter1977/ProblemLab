@@ -1,0 +1,464 @@
+[
+  {
+    "title": "Energianivood",
+    "topic": "Spektraalkoordinaat", "difficulty": 2,
+    "variables": {
+      "energy_lower": {
+        "choices": [915, 1162, 1627, 1784],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "energy_upper": {
+        "choices": [13560, 15332, 16033, 17280],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "wavelength": {
+        "format": ".1f", "unit": "nm",
+        "formula": "1e7 / (energy_upper - energy_lower)"
+      }
+    },
+    "problem": "Aatomi energiatasemete skeemil on näidatud kaks energiataset {energy_lower} ja {energy_upper}. Kui suure lainepikkusega valgus on resonantsis üleminekuga nende energiaseisundite vahel?",
+    "answer": "Resonantse kiirguse lainepikkus on {wavelength}."
+  },
+  {
+    "title": "Energianivood",
+    "topic": "Spektraalkoordinaat", "difficulty": 3,
+    "variables": {
+      "E_0": {
+        "choices": [0],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "E_1": {
+        "choices": [915, 980, 10310, 12200],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "E_2": {
+        "choices": [18900, 21740, 22505, 23240],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "E_3": {
+        "choices": [29080, 31300, 33160, 35200],
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "WL_1": {
+        "formula": "1e7 / (E_2 - E_1)",
+        "format": ".1f", "unit": "nm"
+      },
+      "WL_2": {
+        "formula": "1e7 / (E_2 - E_0)",
+        "format": ".1f", "unit": "nm"
+      }
+    },
+    "problem": "Aatomi energiatasemete skeemil on näidatud neli nivood {E_0}, {E_1}, {E_2} ja {E_3}. Millised on mõeldavad kiirguse lainepikkused?",
+    "answer": "Võimalikud lainepikkused on {WL_1} ja {WL_2}."
+  },
+  {
+    "title": "Neeldumine",
+    "topic": "Neeldumisseadus", "difficulty": 2,
+    "variables": {
+      "thickness": {
+        "choices": [12, 25, 30, 45],
+        "format": ".3g", "unit": "µm"
+      },
+      "alpha": {
+        "choices": [314, 432, 563, 618],
+        "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "absorbed": {
+        "format": ".3g", "unit": "%",
+        "formula": "100 * (1 - exp(-(100 * alpha) * (1e-6 * thickness)))"
+      }
+    },
+    "problem": "Valgus langeb risti ainekihile paksusega {thickness}. Aine neeldumistegur valguse lainepikkusel on {alpha}. Arvestamata peegeldumist kummalgi pinnal, kui suur osa langevast valgusest neeldub selles ainekihis?",
+    "answer": "Pealelangevast valgusest neeldub {absorbed}."
+  },
+  {
+    "title": "Neeldumine",
+    "topic": "Neeldumisseadus", "difficulty": 4,
+    "variables": {
+      "product_1": {
+        "choices": [0.29, 0.37, 0.45, 0.61],
+        "format": ".2f"
+      },
+      "product_2": {
+        "choices": [0.33, 0.39, 0.52, 0.59],
+        "format": ".2f"
+      },
+      "absorbed_1": {
+        "formula": "1 - exp(-product_1)",
+        "format": ".3g"
+      },
+      "absorbed_2": {
+        "formula": "exp(-product_1) * (1 - exp(-product_2))",
+        "format": ".3g"
+      }
+    },
+    "problem": "Monokromaatne valguskiirte kimp levib risti läbi kahe järjestikuse neelava ainekihi. Esimeses kihis on neeldumisteguri ja paksuse korrutis {product_1}, teises kihis {product_2}. Kõigi keskkondade murdumisnäitajad on lähedased. Kui suur osa langevast valgusest neeldub kummaski kihis?",
+    "answer": "Esimeses kihis neeldub {absorbed_1}, teises {absorbed_2}."
+  },
+  {
+    "title": "Raman hajumine",
+    "topic": "Raman", "difficulty": 3,
+    "variables": {
+      "incident": {
+        "choices": [514.5, 532, 633, 780],
+        "format": ".1f", "unit": "nm"
+      },
+      "shift": {
+        "choices": [14, 19, 32, 46]
+      },
+      "scattered": {
+        "formula": "incident + shift",
+        "format": ".1f", "unit": "nm"
+      },
+      "wavenumbers": {
+        "formula": "1e7 / incident - 1e7 / scattered",
+        "format": ".1f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "frequency": {
+        "formula": "1e-10 * speed_of_light * wavenumbers",
+        "format": ".3g", "unit": "THz"
+      }
+    },
+    "problem": "Laserkiir lainepikkusega {incident} hajub teatud molekulidel. Hajunud kiirguse spektris täheldatakse nõrka täiendavat spektrijoont lainepikkusel {scattered}. Eeldades, et see on tingitud Raman-hajumisest, kui suur on molekuli võnkesagedus (THz)?",
+    "answer": "Molekuli võnkesagedus on {wavenumbers} ehk {frequency}."
+  },
+  {
+    "title": "Spektromeeter",
+    "topic": "Dispersioon", "difficulty": 4,
+    "variables": {
+      "density": {
+        "choices": [300, 600, 1200, 1800]
+      },
+      "spacing": {
+        "formula": "1e3 / density",
+        "format": ".3g", "unit": "µm"
+      },
+      "focal_length": {
+        "choices": [200, 350, 500, 900],
+        "format": ".0f", "unit": "mm"
+      },
+      "sensor_width": {
+        "choices": [12, 16, 20, 24],
+        "format": ".1f", "unit": "mm"
+      },
+      "spectral_range": {
+        "formula": "(sensor_width / focal_length) / (1e-3 / spacing)",
+        "format": ".3g", "unit": "nm"
+      }
+    },
+    "problem": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud iga {spacing} tagant. Võrele järgneb koondav lääts fookuskaugusega {focal_length}. Viimase fokaaltasandis paikneb CCD sensor laiusega {sensor_width}. Võre töötab esimeses difraktsioonijärgus ja difrageerunud valgus kulgeb enam-vähem risti võrega. Mitme nanomeetri laiune spektrivahemik on korraga nähtav CCD vaateväljas?",
+    "answer": "CCD vaateväli on {spectral_range}"
+  },
+  {
+    "title": "Spektromeeter",
+    "topic": "Dispersioon", "difficulty": 4,
+    "variables": {
+      "density": {
+        "choices": [300, 600, 1200, 1800],
+        "format": ".0f", "unit": "mm<sup>&minus;1</sup>"
+      },
+      "order": {
+        "choices": [1, 2]
+      },
+      "focal_length": {
+        "choices": [200, 350, 500, 900],
+        "format": ".0f", "unit": "mm"
+      },
+      "slit": {
+        "choices": [10, 20, 50, 100],
+        "format": ".0f", "unit": "µm"
+      },
+      "dispers": {
+        "formula": "1e-6 * focal_length * order * density"
+      },
+      "resol": {
+        "formula": "slit / dispers",
+        "format": ".3g", "unit": "nm"
+      }
+    },
+    "problem": "Spektromeeter sisaldab difraktsioonvõre, millele on joonitud triibud tihedusega {density} ja mis töötab {order} järgus. Seadme fookuskaugus on {focal_length}. Kui suur on seadme nominaalne lahtusvõime, kui pilu laius on {slit}? Võib eeldada, et difrageerunud valgus kulgeb enam-vähem risti võrega.",
+    "answer": "Lahutusvõime on {resol}."
+  },
+  {
+    "title": "Fotodiood",
+    "topic": "Fotoefekt", "difficulty": 3,
+    "variables": {
+      "wavelength": {
+        "choices": [380, 450, 560, 680],
+        "format": ".0f", "unit": "nm"
+      },
+      "current": {
+        "choices": [3.2, 5.7, 8.3, 11.5],
+        "format": ".3g", "unit": "mA"
+      },
+      "frequency": {
+        "formula": "speed_of_light / (wavelength * 1e-9)"
+      },
+      "responsivity": {
+        "format": ".3g", "unit": "mA/mW",
+        "formula": "elementary_charge / (planck_const * frequency)"
+      },
+      "flux": {
+        "format": ".3g", "unit": "mW",
+        "formula": "current / responsivity"
+      }
+    },
+    "problem": "Fotodioodile suunatakse laserkiir lainepikkusega {wavelength}. Selle tulemusena fotodiood annab välja voolu {current}. Eeldades, et fotodiood on ideaalne, kui suur on dioodile langeva valguse võimsus?",
+    "answer": "Kiirguse võimsus on {flux}."
+  },
+  {
+    "title": "Lisandid kristallis",
+    "topic": "Beer", "difficulty": 3,
+    "variables": {
+      "thickness": {
+        "choices": [0.2, 0.8, 1.4, 1.8],
+        "format": ".3g", "unit": "cm"
+      },
+      "conc": {
+        "choices": [0.8e18, 3.3e18, 8.5e18, 13.2e18],
+        "format": ".2e", "unit": "cm<sup>&minus;3</sup>"
+      },
+      "transm": {
+        "choices": [0.08, 0.12, 0.32, 0.45],
+        "format": ".3g"
+      },
+      "reference": {
+        "choices": [0.82, 0.86, 0.9, 0.93],
+        "format": ".3g"
+      },
+      "alpha": {
+        "formula": "-log(transm / reference) / thickness"
+      },
+      "abs_cross_section": {
+        "formula": "alpha / conc",
+        "format": ".2e", "unit": "cm<sup>2</sup>"
+      }
+    },
+    "problem": "Kristallitüki paksus on {thickness}. Kasvatamise käigus viidi kristalli teatud lisandiaatomeid, mille arv ruumalaühikus on {conc}. Sellise kristalli läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse, aga ilma lisanditeta kristalli läbilaskvuseks saadi {reference}. Kui suur on lisandiaatomi neeldumisristlõige sellel lainepikkusel?",
+    "answer": "Neeldumisristlõige on {abs_cross_section}."
+  },
+  {
+    "title": "Fotoelektronkordisti",
+    "topic": "Fotoefekt", "difficulty": 3,
+    "variables": {
+      "wavelength": {
+        "choices": [375, 450, 760, 850],
+        "format": ".0f", "unit": "nm"
+      },
+      "power": {
+        "choices": [0.016, 0.032, 0.076, 0.12],
+        "format": ".3g", "unit": "pW"
+      },
+      "qy": {
+        "choices": [8.5, 16, 23, 32],
+        "format": ".3g", "unit": "%"
+      },
+      "frequency": {
+        "formula": "speed_of_light / (wavelength * 1e-9)"
+      },
+      "rate": {
+        "formula": "1e-2 * qy * power * 1e-12 / (planck_const * frequency)",
+        "format": ".2e", "unit": "s<sup>&minus;1</sup>"
+      }
+    },
+    "problem": "Fotoelektronkordistiga mõõdetakse ülinõrka monokromaatset kiirgust, mille lainepikkus on {wavelength} ja võimsus (mis jõuab fotokatoodile) on {power} (1 pW = 10<sup>&minus;12</sup> W). Fotoefekti kvantsaagis sellel lainepikkusel on {qy}. Keskmiselt, mitu vooluimpulssi loendatakse igas sekundis detektori väljundis?",
+    "answer": "Impulsside arv {rate}"
+  },
+  {
+    "title": "Signaal-müra suhe",
+    "topic": "Poisson", "difficulty": 1,
+    "variables": {
+      "light": {
+        "choices": [3, 5, 7, 9],
+        "format": ".0f"
+      },
+      "time": {
+        "choices": [2, 4, 6, 8],
+        "format": ".0f"
+      },
+      "snr": {
+        "formula": "sqrt(light * time)",
+        "format": ".3g"
+      }
+    },
+    "problem": "Spektrit mõõdetakse fotoelektronkordistiga, mis töötab footonloendusrežiimis. Kui valguse tugevus kasvab {light} korda ja signaali kogumise aega suurendatakse täiendavalt {time} korda, siis mitu korda paraneb signaal-müra suhe? Võib eeldada, et pimesignaal on tühine.",
+    "answer": "Signaal-müra suhe paraneb {snr} korda."
+  },
+  {
+    "title": "Signaal-müra suhe",
+    "topic": "Poisson", "difficulty": 4,
+    "variables": {
+      "count": {
+        "choices": [7100, 8450, 9100, 10300],
+        "format": ".0f", "unit": "s<sup>&minus;1</sup>"
+      },
+      "dark": {
+        "choices": [1860, 2350, 2900, 3300],
+        "format": ".0f", "unit": "s<sup>&minus;1</sup>"
+      },
+      "time": {
+        "choices": [2, 3, 5],
+        "format": ".3g", "unit": "s"
+      },
+      "signal": {
+        "formula": "time * (count - dark)"
+      },
+      "noise": {
+        "formula": "sqrt(time * count)"
+      },
+      "snr": {
+        "formula": "signal / noise"
+      }
+    },
+    "problem": "Fotoelektronkordisti töötab footonloendusrežiimis. Nõrka fluorestsentskiirgust mõõtes loendatakse impulsse kiirusega {count}. Pimedas on näit {dark}. Milline oleks signaal-müra suhe, kui signaali kogumisaeg oleks {time}?",
+    "answer": "Signaal-müra suhe oleks {snr}."
+  },
+  {
+    "title": "Lahuse kontsentratsioon",
+    "topic": "Beer", "difficulty": 3,
+    "variables": {
+      "path": {
+        "choices": [0.2, 0.5, 1, 2],
+        "format": ".3g", "unit": "cm"
+      },
+      "absorptivity": {
+        "choices": [1.5e4, 2.1e4, 2.8e4, 4.2e4],
+        "format": ".2e", "unit": "M<sup>&minus;1</sup>&nbsp;cm<sup>&minus;1</sup>"
+      },
+      "transm": {
+        "choices": [0.18, 0.25, 0.32, 0.39],
+        "format": ".3g"
+      },
+      "reference": {
+        "choices": [0.82, 0.87, 0.9, 0.93],
+        "format": ".3g"
+      },
+      "conc": {
+        "formula": "-1e6 * log10(transm / reference) / path / absorptivity",
+        "format": ".3g", "unit": "µM"
+      }
+    },
+    "problem": "Tundmatu kontsentratsiooniga lahus kallati küvetti, kus lahuse kihi paksus oli {path}. Selle läbilaskvusteguriks saadi {transm}. Mõõtes identses küvetis puhast lahustit, saadi tulemuseks {reference}. On teada, et analüüdi molaarne neelduvus on {absorptivity}. Leidke lahuse kontsentratsioon!",
+    "answer": "Lahuse kontsentratsioon on {conc}."
+  },
+  {
+    "title": "Infrapunaneeldumine",
+    "topic": "Molvib", "difficulty": 3,
+    "variables": {
+      "gas": {
+        "choices": [
+          {
+            "molecule": "HCl",
+            "frequency": 2890
+          },
+          {
+            "molecule": "HBr",
+            "frequency": 2560
+          }
+        ]
+      },
+      "frequency": {
+        "formula": "gas.frequency",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "expected": {
+        "formula": "gas.frequency / sqrt(2)",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      }
+    },
+    "problem": "{gas.molecule} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake selle neeldumisriba asukohta kui vesiniku asemel oleks deuteerium!",
+    "answer": "Neeldumisriba sagedus on {expected}."
+  },
+  {
+    "title": "Infrapunaneeldumine",
+    "topic": "Molvib", "difficulty": 4,
+    "variables": {
+      "gas": {
+        "choices": [
+          {
+            "name": "Süsinikoksiidi",
+            "dominant": "<sup>12</sup>C",
+            "replace": "<sup>13</sup>C",
+            "other": "<sup>16</sup>O",
+            "frequency": 2143,
+            "expected": 2095
+          },
+          {
+            "name": "Lämmastikoksiidi",
+            "dominant": "<sup>14</sup>N",
+            "replace": "<sup>15</sup>N",
+            "other": "<sup>16</sup>O",
+            "frequency": 1876,
+            "expected": 1842
+          }
+        ]
+      },
+      "frequency": {
+        "formula": "gas.frequency",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "expected": {
+        "formula": "gas.expected",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      }
+    },
+    "problem": "{gas.name} molekul, koosnedes levinuimatest isotoopidest {gas.dominant} ja {gas.other}, neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta vähemlevinud isotoobi {gas.replace} korral!",
+    "answer": "Neeldumisriba sagedus on {expected}."
+  },
+  {
+    "title": "Infrapunaneeldumine",
+    "topic": "Molvib", "difficulty": 4,
+    "variables": {
+      "frequency": {
+        "formula": "2328",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "expected": {
+        "formula": "2289",
+        "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
+      }
+    },
+    "problem": "Vedela lämmastiku Raman-spektris on näha hajumispiik sagediseö {frequency}, mis omistatakse <sup>14</sup>N<sub>2</sub> molekulii võnkumisele (<sup>14</sup>N on domineeriv lämmastiku isotoop). Samas esineb väheses koguses ka <sup>15</sup>N<sup>14</sup>N molekule. Kus võiks asuda selliste molekulide Raman-piik?",
+    "answer": "Sagedus on {expected}."
+  },
+  {
+    "title": "Neeldumine",
+    "topic": "Neeldumisseadus", "difficulty": 2,
+    "variables": {
+      "thickness": {
+        "choices": [2, 3.5, 5, 8],
+        "format": ".1f", "unit": "mm"
+      },
+      "transm": {
+        "choices": [5.3, 7.2, 9.1, 14.7],
+        "format": ".1f", "unit": "%"
+      },
+      "reference": {
+        "choices": [82, 87, 90, 93],
+        "format": ".1f", "unit": "%"
+      },
+      "alpha": {
+        "formula": "-10 * log(transm / reference) / thickness",
+        "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
+      }
+    },
+    "problem": "Toonitud (lisandeid sisaldava) klaasplaadi paksus on {thickness} ja selle läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse läbipaistva (lisanditeta) klaasplaadi läbilaskvusteguriks saadi {reference}. Arvuta toonitud klaasi neeldumistegur!",
+    "answer": "Neeldumistegur on {alpha}."
+  },
+  {
+    "title": "CCD sensor",
+    "topic": "Poisson", "difficulty": 1,
+    "variables": {
+      "electrons": {
+        "choices": [30000, 50000, 70000, 90000],
+        "format": ".0f"
+      },
+      "snr": {
+        "formula": "sqrt(electrons)",
+        "format": ".3g"
+      }
+    },
+    "problem": "Valgustundlikud elemendid CCD kiibis koguvad fotoelektrone, mis tekivad valguse neeldumisel (sisemine fotoefekt). Oletagem, et CCD piksel suudab mahutada kõige rohkem {electrons} elektroni. Kui suur oleks siis maksimaalne signaal-müra suhe ühekordsel eksponeerimisel?",
+    "answer": "Signaal-müra suhe oleks {snr}."
+  }
+]

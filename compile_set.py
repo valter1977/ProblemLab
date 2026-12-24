@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Build a static, password-protected ProblemLab catalog on the author's machine."""
+from __future__ import annotations
+
+import argparse
+import ast
+import base64
+import functools
+import getpass
+import hashlib
+import itertools
+import json
+import keyword
+import math
+import operator
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+
+DEFAULT_CATALOG = Path(__file__).resolve().parent / "web" / "sets.js"
+PREFIX = "window.problemSets = "
+ITERATIONS = 600_000
+CONSTANTS = {
+    "pi": math.pi, "e": math.e, "speed_of_light": 299792458.0,
+    "planck_const": 6.62607015e-34, "elementary_charge": 1.602176634e-19,
+    "avogadro_const": 6.02214076e23, "boltzmann_const": 1.380649e-23,
+    "gas_const": 8.31446261815324, "standard_gravity": 9.80665,
+    "electron_mass": 9.1093837139e-31,
+}
+FUNCTIONS = {name: getattr(math, name) for name in
+             "sqrt exp log log10 sin cos tan asin acos atan atan2 radians degrees hypot floor ceil".split()}
+FUNCTIONS.update(abs=abs, min=min, max=max, round=round)
+BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+          ast.Div: operator.truediv, ast.Pow: math.pow, ast.Mod: operator.mod}
+SLOT = re.compile(r"\{([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\}")
+TAGS = set("p br sub sup strong b em i u small span div ol ul li code var table thead tbody tr th td".split())
+
+
+def unique_object(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def read_source(path):
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
+
+
+def number(value):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError(f"expected a finite number, got {value!r}")
+    return value
+
+
+def evaluate(node, env):
+    """Interpret only numeric expressions. Never execute the author's Python."""
+    if isinstance(node, ast.Constant):
+        return number(node.value)
+    if isinstance(node, ast.Name) and node.id in env:
+        return number(env[node.id])
+    if isinstance(node, ast.BinOp) and type(node.op) in BINARY:
+        return number(BINARY[type(node.op)](evaluate(node.left, env), evaluate(node.right, env)))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        value = evaluate(node.operand, env)
+        return -value if isinstance(node.op, ast.USub) else value
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id in FUNCTIONS and not node.keywords):
+        return number(FUNCTIONS[node.func.id](*(evaluate(arg, env) for arg in node.args)))
+    raise ValueError(f"unknown name or unsupported expression {ast.unparse(node)!r}")
+
+
+class MarkupCheck(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in TAGS or attrs:
+            raise ValueError(f"unsupported HTML element or attributes on <{tag}>")
+        if tag != "br":
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack.pop() != tag:
+            raise ValueError(f"unexpected </{tag}>")
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag != "br":
+            self.handle_endtag(tag)
+
+    def check(self, html):
+        self.feed(html)
+        self.close()
+        if self.stack:
+            raise ValueError(f"unclosed <{self.stack[-1]}>")
+
+
+def get_pandoc():
+    path = shutil.which("pandoc")
+    if not path:
+        try:
+            import pypandoc
+            path = pypandoc.get_pandoc_path()
+        except (ImportError, OSError):
+            raise ValueError("LaTeX requires Pandoc. Run python -m pip install pypandoc_binary") from None
+    return path
+
+
+def typeset(expressions):
+    """Batch-convert distinct LaTeX fragments on the authoring machine."""
+    if not expressions:
+        return {}
+    pandoc = get_pandoc()
+
+    def convert(args, data):
+        proc = subprocess.run([pandoc, "--sandbox", *args], input=data, encoding="utf-8",
+                              capture_output=True, timeout=60)
+        if proc.returncode:
+            raise ValueError(f"Pandoc failed: {proc.stderr.strip()}")
+        return proc.stdout
+
+    doc = json.loads(convert(["-f", "markdown", "-t", "json"], ""))
+    doc["blocks"] = [{"t": "Para", "c": [{"t": "Math", "c": [{"t": "InlineMath"}, tex]}]}
+                     for tex in expressions]
+    html = convert(["-f", "json", "-t", "html5", "--mathml", "--wrap=none"], json.dumps(doc))
+    results = re.findall(r"<p>(.*?)</p>", html, re.DOTALL)
+    if len(results) != len(expressions):
+        raise ValueError("unexpected MathML output from Pandoc")
+    output = {}
+    for tex, result in zip(expressions, results):
+        if not result.startswith("<math ") or not result.endswith("</math>"):
+            raise ValueError(f"{expressions[tex]}: cannot typeset {tex!r}, check your LaTeX")
+        output[tex] = re.sub(r"<annotation\b.*?</annotation>", "", result, flags=re.DOTALL)
+    return output
+
+
+def require_text(value, label):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be a nonempty string")
+    return value.strip()
+
+
+def check_fields(obj, allowed):
+    if not isinstance(obj, dict):
+        raise ValueError("expected an object")
+    if unknown := obj.keys() - set(allowed.split()):
+        raise ValueError("unrecognized field(s): " + ", ".join(sorted(unknown)))
+
+
+def formatted(value, spec, *, math_mode=False):
+    if isinstance(value, str):
+        if math_mode:
+            raise ValueError("only numbers can be inserted into LaTeX")
+        return value
+    string = format(value, spec.get("format", ".6g"))
+    if math_mode:
+        if "e" in string.lower():
+            mantissa, exp = string.lower().split("e")
+            return rf"{{{mantissa}\times 10^{{{int(exp)}}}}}"
+        return "{" + string + "}"
+    if "e" in string.lower():
+        mantissa, exp = string.lower().split("e")
+        power = str(int(exp)).replace("-", "&minus;")
+        string = mantissa.replace("-", "&minus;") + f"&times;10<sup>{power}</sup>"
+    if unit := spec.get("unit"):
+        string += "&nbsp;" + unit
+    return string
+
+
+@functools.lru_cache(maxsize=256)
+def split_template(template):
+    parts = re.split(r"(?<!\\)\$", template)
+    if len(parts) % 2 == 0 or any(not part.strip() for part in parts[1::2]):
+        raise ValueError("use one pair of $ delimiters per inline formula")
+    MarkupCheck().check(" ".join(parts[::2]))
+    return parts
+
+
+def interpolate(template, specs, env, expressions):
+    def substitute(match, math_mode=False):
+        key = match.group(1)
+        if key not in specs:
+            raise ValueError(f"undefined placeholder {{{key}}}")
+        return formatted(env[key], specs[key], math_mode=math_mode)
+
+    parts = []
+    for i, part in enumerate(split_template(template)):
+        if i % 2:
+            tex = re.sub(r"@" + SLOT.pattern, functools.partial(substitute, math_mode=True), part)
+            expressions[tex] = None
+            parts.append(tex)
+        else:
+            parts.append(SLOT.sub(substitute, part.replace(r"\$", "$")))
+    return parts
+
+
+def scalar_type(value):
+    if isinstance(value, str):
+        MarkupCheck().check(value)
+        return str
+    number(value)
+    return float
+
+
+def choice_schema(name, spec):
+    """Validate every alternative and describe the available template fields."""
+    choices = spec.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ValueError(f"{name} needs a nonempty list of choices")
+    expected = None
+    for index, value in enumerate(choices, 1):
+        try:
+            if isinstance(value, dict):
+                if not value:
+                    raise ValueError("empty record")
+                schema = {}
+                for field, part in value.items():
+                    if (not field.isidentifier() or keyword.iskeyword(field)
+                            or not re.fullmatch(r"[a-zA-Z_]\w*", field)):
+                        raise ValueError(f"invalid record field {field!r}")
+                    schema[f"{name}.{field}"] = scalar_type(part)
+            else:
+                schema = {name: scalar_type(value)}
+            if expected is not None and schema != expected:
+                raise ValueError("choices must have matching types and record fields")
+            expected = schema
+            if schema.get(name) is float:
+                formatted(value, spec)
+            elif "format" in spec or "unit" in spec:
+                raise ValueError("use format and unit on numeric variables only")
+        except (ValueError, TypeError) as err:
+            raise ValueError(f"{name} choice {index}: {err}") from err
+    return expected
+
+
+class RecordFields(ast.NodeTransformer):
+    """Resolve a single declared field to a numeric environment key."""
+    def __init__(self, fields):
+        self.fields = fields
+
+    def visit_Attribute(self, node):
+        if not isinstance(node.value, ast.Name):
+            raise ValueError("use a single field reference such as gas.molar_mass")
+        key = f"{node.value.id}.{node.attr}"
+        if key not in self.fields:
+            raise ValueError(f"unknown or forward record field {key!r}")
+        if self.fields[key] is not float:
+            raise ValueError(f"{key} is text and cannot be used in a formula")
+        return ast.copy_location(ast.Name(id=key, ctx=ast.Load()), node)
+
+
+def combinations(inputs):
+    columns = [spec["choices"] for spec in inputs.values()]
+    for values in itertools.product(*columns):
+        env = {}
+        for name, value in zip(inputs, values):
+            if isinstance(value, dict):
+                env.update({f"{name}.{key}": part for key, part in value.items()})
+            else:
+                env[name] = value
+        yield env
+
+
+def encode_expr(node):
+    """Emit a small numeric expression tree, never executable browser code."""
+    if isinstance(node, ast.Constant):
+        return number(node.value)
+    if isinstance(node, ast.Name):
+        return CONSTANTS.get(node.id, node.id)
+    if isinstance(node, ast.Call):
+        return [node.func.id, *map(encode_expr, node.args)]
+    if isinstance(node, ast.UnaryOp):
+        return [type(node.op).__name__, encode_expr(node.operand)]
+    return [type(node.op).__name__, encode_expr(node.left), encode_expr(node.right)]
+
+
+def runtime_template(template, specs, expressions, markers):
+    def marker(match):
+        name = match[1]
+        if name not in specs:
+            raise ValueError(f"unknown math input {name}")
+        # A numeric stand-in preserves the structure inside fractions and scripts.
+        key = str(9182736450123456789000 + len(markers))
+        markers[key] = name
+        return "{" + key + "}"
+
+    parts = split_template(template).copy()
+    for i in range(1, len(parts), 2):
+        parts[i] = re.sub("@" + SLOT.pattern, marker, parts[i])
+        expressions[parts[i]] = None
+    return parts
+
+
+def compile_problem(item, expressions, markers, exhaustive=False, preview=False):
+    check_fields(item, "topic title difficulty variables problem answer")
+    topic = require_text(item["topic"], "topic")
+    title = require_text(item["title"], "title") if "title" in item else None
+    difficulty = item["difficulty"]
+    if type(difficulty) is not int or abs(difficulty) > 2**31 - 1:
+        raise ValueError("difficulty must be a 32-bit integer")
+    specs = item["variables"]
+    if not isinstance(specs, dict):
+        raise ValueError("variables must be an object")
+    question_template = require_text(item["problem"], "problem")
+    answer_template = require_text(item["answer"], "answer")
+    sampled, calculated, steps = {}, {}, []
+    available = set(CONSTANTS)
+    fields = {}
+    display_specs = {}
+    # Validate all names before parsing formulas that may refer to them.
+    for name in specs:
+        if keyword.iskeyword(name):
+            raise ValueError(f"{name!r} is a Python keyword. Rename it to {name + '_'!r} "
+                             "in the declaration, formulas and placeholders.")
+        if not re.fullmatch(r"[a-zA-Z_]\w*", name) or name in CONSTANTS or name in FUNCTIONS:
+            raise ValueError(f"invalid or reserved name {name!r}")
+    for name, spec in specs.items():
+        check_fields(spec, "format unit choices formula comment")
+        spec = {k:v for k,v in spec.items() if k != "comment"}
+        if not re.fullmatch(r"(?:\.\d{1,2})?[eEfFgG]|d", spec.get("format", ".6g")):
+            raise ValueError(f"bad numeric format for {name}")
+        unit = spec.get("unit", "")
+        if not isinstance(unit, str):
+            raise ValueError(f"unit of {name} must be text")
+        MarkupCheck().check(unit)
+        if "formula" in spec:
+            if "choices" in spec:
+                raise ValueError(f"{name} cannot have both formula and choices")
+            formula = require_text(spec["formula"], f"{name}.formula")
+            try:
+                expr = ast.parse(formula, mode="eval").body
+            except SyntaxError:
+                raise ValueError(f"{name}.formula must be a single numerical expression") from None
+            expr = RecordFields(fields).visit(expr)
+            refs = {n.id for n in ast.walk(expr) if isinstance(n, ast.Name)}
+            if unknown := refs - available - set(FUNCTIONS):
+                raise ValueError(f"{name} needs previously defined variables: {sorted(unknown)}")
+            steps.append((name, expr))
+            calculated[name] = {k:v for k,v in spec.items() if k != "formula"}
+            display_specs[name] = calculated[name]
+            available.add(name)
+        else:
+            schema = choice_schema(name, spec)
+            sampled[name] = spec
+            fields.update(schema)
+            for key, kind in schema.items():
+                display_specs[key] = spec if key == name else {}
+                if kind is float:
+                    available.add(key)
+    first = None
+    for index, row in enumerate(combinations(sampled), start=1):
+        try:
+            env = {**CONSTANTS, **row}
+            for name, expr in steps:
+                env[name] = evaluate(expr, env)
+            if first is None:
+                first = [interpolate(question_template, display_specs, env, expressions),
+                         interpolate(answer_template, display_specs, env, expressions)]
+            for name, spec in calculated.items():
+                formatted(env[name], spec)
+        except (ValueError, ArithmeticError, TypeError) as err:
+            raise ValueError(f"variant {index} {row}: {err}") from err
+        if not exhaustive:
+            break
+    templates = first if preview else [
+        runtime_template(question_template, display_specs, expressions, markers),
+        runtime_template(answer_template, display_specs, expressions, markers)]
+    return dict(topic=topic, title=title, difficulty=difficulty, inputs=sampled, outputs=calculated,
+                steps=[[name, encode_expr(expr)] for name, expr in steps],
+                templates=templates)
+
+
+def compile_bank(source, *, exhaustive=False, preview=False):
+    if isinstance(source, dict):
+        source = [source]
+    if not isinstance(source, list) or not source:
+        raise ValueError("expected a problem object or a nonempty array of problems")
+    expressions, problems, markers = {}, [], {}
+    for index, item in enumerate(source, start=1):
+        label = f"problem {index}"
+        if isinstance(item, dict) and isinstance(item.get("title"), str) and item["title"].strip():
+            label += f" ({item['title'].strip()!r})"
+        local_math = {}
+        try:
+            problems.append(compile_problem(item, local_math, markers, exhaustive, preview))
+            for tex in local_math:
+                expressions.setdefault(tex, label)
+        except (ValueError, TypeError, SyntaxError, KeyError, ArithmeticError) as err:
+            raise ValueError(f"{label}: {err}") from err
+    mathml = typeset(expressions)
+    def replace_marker(match):
+        name = markers.get(match[1])
+        return "@{" + name + "}" if name else match[0]
+    for problem in problems:
+        for index, parts in enumerate(problem["templates"]):
+            segments = []
+            for i, part in enumerate(parts):
+                if i % 2:
+                    segments.append(re.sub(r"<mn>(\d+)</mn>", replace_marker, mathml[part]))
+                else:
+                    segments.append(part.replace(r"\$", "$"))
+            problem["templates"][index] = "".join(segments)
+    return problems
+
+
+def variant_count(problem):
+    return math.prod(
+        len(spec["choices"]) for spec in problem["inputs"].values())
+
+
+def seal(problems, name, password, demo=False):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    def encode(data):
+        return base64.b64encode(data).decode("ascii")
+
+    if not password or (demo and password != "demo"):
+        raise ValueError("invalid password for this set")
+    salt = secrets.token_bytes(16)
+    iv = secrets.token_bytes(12)
+    key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS, 32)
+    data = json.dumps(problems, ensure_ascii=False, separators=(",", ":")).encode()
+    aad = ("ProblemLab/1\n" + name).encode()
+    ciphertext = AESGCM(key).encrypt(iv, data, aad)
+    return dict(v=1, name=name, demo=demo, salt=encode(salt), iv=encode(iv), data=encode(ciphertext))
+
+
+def read_catalog(path):
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8").strip()
+    if not text.startswith(PREFIX) or not text.endswith(";"):
+        raise ValueError(f"unexpected catalog format in {path}")
+    catalog = json.loads(text[len(PREFIX):-1])
+    if not isinstance(catalog, list) or not all(isinstance(x, dict) and "name" in x for x in catalog):
+        raise ValueError("invalid catalog data")
+    return catalog
+
+
+def save_catalog(path, catalog):
+    body = json.dumps(catalog, indent=2, ensure_ascii=True).replace("<", r"\u003c")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, filename = tempfile.mkstemp(dir=path.parent)
+    temp = Path(filename)
+    try:
+        with os.fdopen(fd, mode="w", encoding="utf-8") as f:
+            f.write(PREFIX + body + ";\n")
+        temp.chmod(0o644)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, nargs="?", help="local JSON file containing a problem or a list of problems")
+    parser.add_argument("--name", help="public set name (defaults to the source file stem)")
+    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="output catalog (default web/sets.js)")
+    parser.add_argument("--replace", action="store_true", help="permit replacing a set with this name")
+    parser.add_argument("--demo", action="store_true", help="PUBLIC example only, use the public password 'demo'")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true", help="validate all variants without saving")
+    group.add_argument("--preview", action="store_true", help="print one variant per problem without saving")
+    group.add_argument("--list", action="store_true", help="list public set names")
+    group.add_argument("--remove", metavar="NAME", help="remove a set from the catalog")
+    args = parser.parse_args()
+    path = args.catalog
+    if args.list or args.remove is not None:
+        if args.source or args.name or args.demo or args.replace:
+            parser.error("--list and --remove only accept --catalog")
+        catalog = read_catalog(path)
+        if args.list:
+            for entry in catalog:
+                print(entry["name"] + (" (demo)" if entry.get("demo") else ""))
+            return
+        kept = [entry for entry in catalog if entry["name"] != args.remove]
+        if len(kept) == len(catalog):
+            parser.error("set not found, use --list to check the exact name")
+        save_catalog(path, kept)
+        print(f"Removed {args.remove!r} from {path}")
+        return
+
+    if not args.source:
+        parser.error("specify a source file or use --list")
+    if args.source.resolve() == path.resolve():
+        parser.error("choose a catalog separate from the source")
+    name = require_text(args.name if args.name is not None else args.source.stem, "set name")
+    problems = compile_bank(read_source(args.source), exhaustive=args.check, preview=args.preview)
+    print(f"{len(problems)} problems, {len({x['topic'].casefold() for x in problems})} topics, "
+          f"{sum(variant_count(x) for x in problems)} variants")
+    if args.preview:
+        for i, item in enumerate(problems, start=1):
+            print(f"\n{i}. {item['title'] or item['topic']} ({item['difficulty']})")
+            print(*item["templates"], sep="\n")
+    if args.preview or args.check:
+        return
+    catalog = read_catalog(path)
+    index = next((i for i, item in enumerate(catalog) if item["name"].casefold() == name.casefold()), len(catalog))
+    if index < len(catalog) and not args.replace:
+        parser.error(f"{name!r} already exists. Use --replace to update it.")
+    if args.demo:
+        password = "demo"
+        print("PUBLIC DEMO ONLY. Anyone can open this set.", file=sys.stderr)
+    else:
+        password = getpass.getpass("New set password: ")
+        if not password.strip() or password == "demo":
+            parser.error("choose a strong, private password")
+        if password != getpass.getpass("Confirm password: "):
+            parser.error("passwords differ")
+    entry = seal(problems, name, password, args.demo)
+    catalog[index:index+1] = [entry]
+    save_catalog(path, catalog)
+    print(f"Saved {name!r} in {path}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, ImportError, subprocess.SubprocessError, EOFError) as exc:
+        sys.exit(f"Error: {exc}")

@@ -1,0 +1,43 @@
+[
+  {
+    "topic": "Photoeffect",
+    "difficulty": 3,
+    "variables": {
+      "wavelength": {
+        "choices": [
+          380,
+          450,
+          560,
+          680
+        ],
+        "format": ".0f",
+        "unit": "nm"
+      },
+      "current": {
+        "choices": [
+          3.2,
+          5.7,
+          8.3,
+          11.5
+        ],
+        "format": ".3g",
+        "unit": "mA"
+      },
+      "frequency": {
+        "formula": "speed_of_light / (wavelength * 1e-9)"
+      },
+      "responsivity": {
+        "formula": "elementary_charge / (planck_const * frequency)",
+        "format": ".3g",
+        "unit": "mA/mW"
+      },
+      "flux": {
+        "formula": "current / responsivity",
+        "format": ".3g",
+        "unit": "mW"
+      }
+    },
+    "problem": "Laser beam of wavelength {wavelength} is incident on a photodiode. As a result, the photodiode yields current {current}. Assuming that the photodiode is ideal, what would be the radiant flux of the incident light?",
+    "answer": "Responsivity of an ideal photodiode at {wavelength} would be {responsivity}. Therefore, the incident radiant flux is {flux}."
+  }
+]
