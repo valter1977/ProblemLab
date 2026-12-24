@@ -183,7 +183,8 @@ const ExamSelection = (() => {
 
     const names = [];
     for (const [name, spec] of Object.entries(inputs)) {
-      if (spec.random) env[name] = sampleRange(spec, random);
+      if (Object.hasOwn(spec, "value")) env[name] = spec.value;
+      else if (spec.random) env[name] = sampleRange(spec, random);
       else names.push(name);
     }
     const size = names.reduce((s,k)=>s*inputs[k].choices.length,1);
