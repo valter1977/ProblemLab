@@ -335,7 +335,7 @@
     if (selected()?.demo) {
       password.value = "demo";
       byId("unlockError").textContent = "";
-      password.focus();
+      byId("unlockForm").requestSubmit();
     }
   });
   set.addEventListener("change", chooseSet);

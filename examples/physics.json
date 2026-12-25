@@ -14,7 +14,7 @@
     }
   },
   {
-    "title": "Speed of a cyclist",
+    "title": "Cyclist",
     "topic": "mechanics",
     "difficulty": 1,
     "variables": {
@@ -109,23 +109,27 @@
         "format": ".0f",
         "unit": "µF"        
       },
-      "fraction": {
+      "percentage": {
         "choices": [20, 35, 60],
         "format": ".0f",
         "unit": "%"
+      },
+      "fraction": {
+        "formula": "0.01 * percentage",
+        "format": ".2f"
       },
       "tau": {
         "formula": "resistance * capacitance * 1e-3",
         "comment": "Time constant in seconds"
       },
       "time": {
-        "formula": "-tau * log(fraction / 100) / 2",
+        "formula": "-tau * log(fraction) / 2",
         "format": ".3g",
         "unit": "s"
       }
     },
-    "question": "A capacitor of capacitance {capacitance} discharges through a {resistance} resistor. How long does it take for its stored energy to fall to {fraction} of its initial value?",
-    "answer": "Since $E=CU^2/2$ and $U=U_0 e^{-t/(RC)}$, the energy fraction after time $t$ is $E/E_0=e^{-2t/(RC)}$. Solving for $t$ gives {time}."
+    "question": "A capacitor of capacitance {capacitance} discharges through a {resistance} resistor. How long does it take for its stored energy to fall to {percentage} of its initial value?",
+    "answer": "Since $E=CU^2/2$ and $U=U_0 e^{-t/(RC)}$, the energy fraction after time $t$ is $E/E_0=e^{-2t/(RC)}$. Taking $E/E_0=@{fraction}$ and solving for $t$ gives {time}."
   },
   {
     "title": "Sun",
@@ -158,7 +162,7 @@
         "unit": "W m<sup>&minus;2</sup>"
       }
     },
-    "question": "On a cloudless day, with the Sun at its zenith, the irradiance at the ground due to direct solar radiation is {solar_const}. What irradiance is achieved at the focus of an aberration-free lens with a focal length of {focal_length} and a diameter of {diameter}. The angular diameter of the Sun is {angle}.",
+    "question": "On a cloudless day, with the Sun at its zenith, the irradiance at the ground due to direct solar radiation is {solar_const}. What would be irradiance at the focus of an aberration-free lens with a focal length of {focal_length} and a diameter of {diameter}? The angular diameter of the Sun is {angle}.",
     "answer": "Irradiance is {irradiance}."
   }
 ]

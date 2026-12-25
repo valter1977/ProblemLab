@@ -1,0 +1,180 @@
+[
+  {
+    "config": {
+      "name": "Chemistry",
+      "language": "en",
+      "topics": [
+        "stoichiometry",
+        "solutions",
+        "gases",
+        "acid-base",
+        "electrochemistry"
+      ],
+      "default_count": 3,
+      "spread_evenly": true
+    }
+  },
+  {
+    "title": "Amount of substance",
+    "topic": "stoichiometry",
+    "difficulty": 1,
+    "variables": {
+      "substance": {
+        "choices": [
+          {"name": "sodium chloride", "formula": "NaCl", "molar_mass": 58.44},
+          {"name": "glucose", "formula": "C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>", "molar_mass": 180.16},
+          {"name": "iron(III) oxide", "formula": "Fe<sub>2</sub>O<sub>3</sub>", "molar_mass": 159.69}
+        ]
+      },
+      "mass": {
+        "choices": [5, 12, 25],
+        "format": ".0f",
+        "unit": "g"
+      },
+      "molar_mass": {
+        "formula": "substance.molar_mass",
+        "format": ".2f",
+        "unit": "g mol<sup>&minus;1</sup>"
+      },
+      "amount": {
+        "formula": "mass / molar_mass",
+        "format": ".3g",
+        "unit": "mol"
+      }
+    },
+    "question": "A sample of {substance.name} ({substance.formula}) has a mass of {mass}. What is the amount of substance in the sample?",
+    "answer": "The amount of substance is {amount}."
+  },
+  {
+    "title": "Molarity of a solution",
+    "topic": "solutions",
+    "difficulty": 2,
+    "variables": {
+      "solute": {
+        "choices": [
+          {"name": "sodium hydroxide", "formula": "NaOH", "molar_mass": 40.00},
+          {"name": "sulfuric acid", "formula": "H<sub>2</sub>SO<sub>4</sub>", "molar_mass": 98.08}
+        ]
+      },
+      "mass": {
+        "choices": [4.0, 8.0, 12.0],
+        "format": ".1f",
+        "unit": "g"
+      },
+      "volume": {
+        "choices": [0.25, 0.5, 1.0],
+        "format": ".2f",
+        "unit": "L"
+      },
+      "molar_mass": {
+        "formula": "solute.molar_mass",
+        "format": ".2f",
+        "unit": "g mol<sup>&minus;1</sup>"
+      },
+      "amount": {
+        "formula": "mass / molar_mass",
+        "format": ".3g",
+        "unit": "mol"
+      },
+      "concentration": {
+        "formula": "amount / volume",
+        "format": ".3g",
+        "unit": "mol L<sup>&minus;1</sup>"
+      }
+    },
+    "question": "{mass} of {solute.name} ({solute.formula}) are dissolved in water to make {volume} of solution. What is the molar concentration of the solution?",
+    "answer": "The molar concentration is {concentration}."
+  },
+  {
+    "title": "Ideal gas pressure",
+    "topic": "gases",
+    "difficulty": 3,
+    "variables": {
+      "amount": {
+        "random": [0.5, 2.0],
+        "format": ".2f",
+        "unit": "mol"
+      },
+      "temperature": {
+        "random": [280, 350],
+        "format": ".0f",
+        "unit": "K"
+      },
+      "volume": {
+        "choices": [1.0, 2.0, 5.0],
+        "format": ".1f",
+        "unit": "L"
+      },
+      "pressure": {
+        "formula": "amount * gas_const * temperature / volume / 1000",
+        "format": ".3g",
+        "unit": "kPa"
+      }
+    },
+    "question": "A gas sample of {amount} is held at {temperature} in a container of volume {volume}. What is its pressure, assuming ideal gas behavior?",
+    "answer": "Using $pV=nRT$, the pressure is $p=\\frac{nRT}{V}=@{pressure}\\,\\text{kPa}$."
+  },
+  {
+    "title": "pH of a strong acid",
+    "topic": "acid-base",
+    "difficulty": 4,
+    "variables": {
+      "acid": {
+        "choices": [
+          {"name": "hydrochloric acid", "formula": "HCl"},
+          {"name": "nitric acid", "formula": "HNO<sub>3</sub>"}
+        ]
+      },
+      "concentration": {
+        "random": [0.001, 0.1],
+        "format": ".2e",
+        "unit": "mol L<sup>&minus;1</sup>"
+      },
+      "ph": {
+        "formula": "-log10(concentration)",
+        "format": ".2f"
+      }
+    },
+    "question": "A solution of the strong acid {acid.name} ({acid.formula}) has a molar concentration of {concentration}. What is the pH of the solution?",
+    "answer": "Since the acid dissociates completely, $[\\text{H}^+] = c$ and $\\text{pH} = -\\log_{10} c = @{ph}$."
+  },
+  {
+    "title": "Electrolysis of copper",
+    "topic": "electrochemistry",
+    "difficulty": 5,
+    "variables": {
+      "current": {
+        "choices": [1.0, 2.0, 5.0],
+        "format": ".1f",
+        "unit": "A"
+      },
+      "time": {
+        "choices": [30, 60, 120],
+        "format": ".0f",
+        "unit": "min"
+      },
+      "molar_mass": {
+        "value": 63.55,
+        "format": ".2f",
+        "unit": "g mol<sup>&minus;1</sup>"
+      },
+      "charge": {
+        "formula": "current * time * 60",
+        "format": ".3g",
+        "unit": "C"
+      },
+      "moles_electrons": {
+        "formula": "charge / (elementary_charge * avogadro_const)",
+        "format": ".3g",
+        "unit": "mol"
+      },
+      "mass": {
+        "formula": "moles_electrons * molar_mass / 2",
+        "format": ".3g",
+        "unit": "g"
+      }
+    },
+    "question": "Copper(II) ions are reduced to copper metal at the cathode: Cu<sup>2+</sup> + 2 e<sup>&minus;</sup> → Cu. A current of {current} flows for {time}. What mass of copper is deposited?",
+    "answer": "The charge is {charge}, which corresponds to {moles_electrons} of electrons. Since two electrons reduce one copper ion, the deposited mass is {mass}."
+  }
+]
