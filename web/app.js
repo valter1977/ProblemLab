@@ -75,7 +75,7 @@
     byId("print").title = ui.printHint;
   }
 
-  let problems = [], defaults = {}, highest, session = 0;
+  let problems = [], assets = {}, defaults = {}, highest, session = 0;
 
   function showPassword(visible) {
     const button = byId("seePassword");
@@ -118,10 +118,11 @@
     showPassword(false);
     byId("unlockError").textContent = "";
     setBusy(true);
-    let data, config;
+    let data, config, images;
     try {
       const payload = await operation;
       data = Array.isArray(payload) ? payload : payload.problems;
+      images = payload.assets ?? {};
       config = payload.config ?? {};
       if (!Array.isArray(data) || !data.length) throw new Error("Empty set");
     } catch {
@@ -133,6 +134,7 @@
     }
     if (current !== session) return;
     setBusy(false);
+    assets = images;
     problems = data;
     defaults = config;
     setLanguage(defaults.language ?? "en");
@@ -162,6 +164,7 @@
 
   function lock() {
     ++session;
+    assets = {};
     problems = [];
     defaults = {};
     highest = undefined;
@@ -229,6 +232,28 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       const tag = node.localName;
       const math = node.namespaceURI === mathNS;
+      if (!math && tag === "img") {
+        const key = node.getAttribute("src");
+        if (!Object.hasOwn(assets, key)) return;
+        const url = assets[key];
+        if (typeof url !== "string" || !/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(url)) return;
+        const image = document.createElement("img");
+        image.alt = node.getAttribute("alt") ?? "";
+        if (["left", "right", "center"].includes(node.className)) image.className = node.className;
+        for (const attr of ["width", "height"]) {
+          const size = node.getAttribute(attr);
+          if (/^[1-9][0-9]{0,4}$/.test(size)) {
+            image.setAttribute(attr, size);
+          } else {
+            // HTML dimension attributes accept integers. Apply explicit units as CSS.
+            const match = /^([0-9]{1,5}(?:\.[0-9]+)?|\.[0-9]+)(px|em|rem|%)$/.exec(size);
+            if (match && +match[1] > 0 && +match[1] <= 99999) image.style[attr] = size;
+          }
+        }
+        image.src = url;
+        parent.append(image);
+        return;
+      }
       if (!(math ? mathTags : htmlTags).has(tag)) return;
       const copy = math ? document.createElementNS(mathNS, tag) : document.createElement(tag);
       if (math) {

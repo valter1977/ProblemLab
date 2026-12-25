@@ -125,7 +125,7 @@ class CompilerTests(unittest.TestCase):
         self.assertTrue(config["spread_evenly"])
         self.assertEqual({p["topic"] for p in problems}, {"mechanics", "optics", "circuits"})
         self.assertIn("electromagnetism", config["topics"])
-        with self.assertRaisesRegex(ValueError, "Speed of a cyclist"):
+        with self.assertRaisesRegex(ValueError, "Cyclist"):
             compiler.compile_bank([{"config":{"topics":["Mechanics"]}}, self.cyclist])
         self.assertEqual(len(problems), 5)
         high = dict(self.cyclist, difficulty=17)

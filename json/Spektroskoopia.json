@@ -20,6 +20,30 @@
     }
   },
   {
+    "title": "Nähtav valgus",
+    "topic": "Spektraalkoordinaat", "difficulty": 2,
+    "variables": {
+      "wavelength": {
+        "value": 550,
+        "format": ".0f", "unit": "nm"
+      },
+      "wavenumber": {
+        "formula": "1e7 / wavelength",
+        "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
+      },
+      "frequency": {
+        "formula": "1e-12 * speed_of_light / (wavelength * 1e-9)",
+        "format": ".3g", "unit": "THz"
+      },
+      "energy": {
+        "formula": "planck_const * frequency * 1e12 / electronvolt",
+        "format": ".3g", "unit": "eV"
+      }
+    },
+    "question": "Kui suur on nähtava piirkonna keskosas valguse lainepikkus (nm), spektroskoopiline lainearv (cm<sup>&minus;1</sup>), sagedus (THz) ja footoni energia (eV)?",
+    "answer": "{wavelength}, {wavenumber}, {frequency}, {energy}."
+  },
+  {
     "title": "Energianivood",
     "topic": "Spektraalkoordinaat", "difficulty": 2,
     "variables": {

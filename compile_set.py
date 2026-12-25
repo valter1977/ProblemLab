@@ -7,6 +7,9 @@ import ast
 import base64
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
 import functools
+import html
+import io
+import xml.etree.ElementTree as ET
 import getpass
 import hashlib
 import itertools
@@ -32,7 +35,7 @@ CONSTANTS = {
     "planck_const": 6.62607015e-34, "elementary_charge": 1.602176634e-19,
     "avogadro_const": 6.02214076e23, "boltzmann_const": 1.380649e-23,
     "gas_const": 8.31446261815324, "standard_gravity": 9.80665,
-    "electron_mass": 9.1093837139e-31,
+    "electron_mass": 9.1093837139e-31, "electronvolt": 1.602176634e-19
 }
 FUNCTIONS = {name: getattr(math, name) for name in
              "sqrt exp log log10 sin cos tan asin acos atan atan2 radians degrees hypot floor ceil".split()}
@@ -79,12 +82,35 @@ def evaluate(node, env):
     raise ValueError(f"unknown name or unsupported expression {ast.unparse(node)!r}")
 
 
+# Keep the dimension grammar in sync with renderText in web/app.js.
+IMAGE_SIZE = re.compile(r"([0-9]{1,5}(?:\.[0-9]+)?|\.[0-9]+)(px|em|rem|%)")
+
+
+def valid_image_size(size):
+    if re.fullmatch(r"[1-9][0-9]{0,4}", size):
+        return True
+    match = IMAGE_SIZE.fullmatch(size)
+    return bool(match and 0 < float(match[1]) <= 99999)
+
+
 class MarkupCheck(HTMLParser):
     def __init__(self):
         super().__init__()
         self.stack = []
 
     def handle_starttag(self, tag, attrs):
+        if tag == "img":
+            props = dict(attrs)
+            check_fields(props, "src width height alt class")
+            if len(props) != len(attrs) or not props.get("src") or any(
+                    value is None or re.search(r"[{}$]", value) for _, value in attrs):
+                raise ValueError("img requires a static src and unique, literal attributes")
+            if props.get("class", "center") not in ("left", "right", "center"):
+                raise ValueError("img class must be left, right or center")
+            for key in ("width", "height"):
+                if key in props and not valid_image_size(props[key]):
+                    raise ValueError(f"invalid img {key}")
+            return
         if tag not in TAGS or attrs:
             raise ValueError(f"unsupported HTML element or attributes on <{tag}>")
         if tag != "br":
@@ -96,7 +122,7 @@ class MarkupCheck(HTMLParser):
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
-        if tag != "br":
+        if tag not in ("br", "img"):
             self.handle_endtag(tag)
 
     def check(self, html):
@@ -104,6 +130,98 @@ class MarkupCheck(HTMLParser):
         self.close()
         if self.stack:
             raise ValueError(f"unclosed <{self.stack[-1]}>")
+
+
+class Images:
+    """One local file cache and one content-addressed asset table per set."""
+    def __init__(self, directory, assets):
+        self.root = directory.resolve() if directory is not None else None
+        self.assets = assets
+        self.paths = {}
+
+    def load(self, src):
+        if self.root is None or re.search(r"[:\\]", src) or Path(src).is_absolute():
+            raise ValueError(f"expected a local image relative to the JSON file: {src}")
+        path = (self.root / src).resolve()
+        if not path.is_relative_to(self.root) or not path.is_file():
+            raise ValueError(f"missing image or path outside source directory: {src}")
+        if path in self.paths:
+            return self.paths[path]
+        try:
+            data = path.read_bytes()
+            ext = path.suffix.lower()
+            if ext == ".svg":
+                if ET.fromstring(data).tag != "{http://www.w3.org/2000/svg}svg":
+                    raise ValueError("expected an SVG document with the SVG namespace")
+                mime = "svg+xml"
+            else:
+                mime = {".png":"png", ".jpg":"jpeg", ".jpeg":"jpeg", ".webp":"webp"}.get(ext)
+                if not mime:
+                    raise ValueError("expected SVG, PNG, JPEG or WebP")
+                from PIL import Image
+                with Image.open(io.BytesIO(data), formats=[mime.upper()]) as image:
+                    image.load()
+        except (OSError, ET.ParseError, ValueError, SyntaxError) as err:
+            raise ValueError(f"invalid image {src}: {err}") from err
+        key = hashlib.sha256(data).hexdigest()
+        if self.assets is None or key not in self.assets:
+            url = f"data:image/{mime};base64," + base64.b64encode(data).decode("ascii")
+            if self.assets is None:  # standalone preview
+                key = url
+            else:
+                self.assets[key] = url
+        self.paths[path] = key
+        return key
+
+    def embed(self, value):
+        if isinstance(value, dict):
+            return {k: self.embed(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.embed(v) for v in value]
+        if not isinstance(value, str) or "<img" not in value.lower():
+            return value
+        return ImageMarkup.replace(value, self)
+
+
+class ImageMarkup(MarkupCheck):
+    """Replace image tags while preserving math, entities and other markup."""
+    @classmethod
+    def replace(cls, value, images=None):
+        parser = cls(images, value)
+        parser.feed(value)
+        parser.close()
+        for start, end, tag in reversed(parser.edits):
+            value = value[:start] + tag + value[end:]
+        return value
+
+    def __init__(self, images, source):
+        super().__init__()
+        self.images = images
+        self.edits = []
+        self.offsets = [0] + [m.end() for m in re.finditer("\n", source)]
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "img":
+            return
+        super().handle_starttag(tag, attrs)
+        props = dict(attrs)
+        if self.images is not None:
+            props["src"] = self.images.load(props["src"])
+        else:
+            # Standalone preview HTML has no JS renderer to apply CSS units.
+            styles = [f"{key}:{props.pop(key)}" for key in ("width", "height")
+                      if key in props and IMAGE_SIZE.fullmatch(props[key])]
+            if styles:
+                props["style"] = ";".join(styles)
+        tag_text = "<img" + "".join(f' {k}="{html.escape(v)}"' for k, v in props.items()) + ">"
+        line, column = self.getpos()
+        start = self.offsets[line-1] + column
+        self.edits.append((start, start + len(self.get_starttag_text()), tag_text))
+
+    handle_startendtag = handle_starttag
+
+    def handle_endtag(self, tag):
+        pass
 
 
 def get_pandoc():
@@ -360,7 +478,7 @@ def runtime_template(template, specs, expressions, markers):
     return parts
 
 
-def compile_problem(item, expressions, markers, exhaustive=False, preview=False):
+def compile_problem(item, expressions, markers, images, exhaustive=False, preview=False):
     check_fields(item, "topic title difficulty variables problem question answer")
     topic = require_text(item["topic"], "topic")
     title = require_text(item["title"], "title") if "title" in item else None
@@ -378,6 +496,8 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
     question_template = require_text(item[key], key)
 
     answer_template = require_text(item["answer"], "answer")
+    question_template = images.embed(question_template)
+    answer_template = images.embed(answer_template)
     sampled, calculated, steps = {}, {}, []
     available = set(CONSTANTS)
     fields = {}
@@ -399,7 +519,12 @@ def compile_problem(item, expressions, markers, exhaustive=False, preview=False)
         unit = spec.get("unit", "")
         if not isinstance(unit, str):
             raise ValueError(f"unit of {name} must be text")
+        if "<img" in unit.lower():
+            raise ValueError("images are not supported in units")
         MarkupCheck().check(unit)
+        for field in ("value", "choices"):
+            if field in spec:
+                spec[field] = images.embed(spec[field])
         if "formula" in spec:
             formula = require_text(spec["formula"], f"{name}.formula")
             try:
@@ -486,7 +611,11 @@ def compile_bank(source, *, exhaustive=False, preview=False):
     return compile_source(source, exhaustive=exhaustive, preview=preview)[1]
 
 
-def compile_source(source, *, exhaustive=False, preview=False):
+def compile_source(source, *, exhaustive=False, preview=False, directory=None, assets=None):
+    """For images pass the JSON directory and an empty assets dict to forward to seal()."""
+    if directory is not None and not preview and assets is None:
+        raise ValueError("supply an assets dictionary with the source directory")
+    images = Images(directory, None if preview else assets)
     config = {}
     if isinstance(source, dict):
         source = [source]
@@ -513,7 +642,7 @@ def compile_source(source, *, exhaustive=False, preview=False):
                 topic = item["topic"]
                 if not isinstance(topic, str) or topic not in allowed_topics:
                     raise ValueError(f"topic {topic!r} is missing from config.topics")
-            problems.append(compile_problem(item, local_math, markers, exhaustive, preview))
+            problems.append(compile_problem(item, local_math, markers, images, exhaustive, preview))
             for tex in local_math:
                 expressions.setdefault(tex, label)
         except (ValueError, TypeError, SyntaxError, KeyError, ArithmeticError) as err:
@@ -530,7 +659,10 @@ def compile_source(source, *, exhaustive=False, preview=False):
                     segments.append(re.sub(r"<mn>(\d+)</mn>", replace_marker, mathml[part]))
                 else:
                     segments.append(part.replace(r"\$", "$"))
-            problem["templates"][index] = "".join(segments)
+            text = "".join(segments)
+            if preview and "<img" in text:
+                text = ImageMarkup.replace(text)
+            problem["templates"][index] = text
     return config, problems
 
 
@@ -540,7 +672,7 @@ def variant_count(problem):
     return math.prod(len(spec["choices"]) for spec in problem["inputs"].values() if "choices" in spec)
 
 
-def seal(problems, name, password, demo=False, *, config=None):
+def seal(problems, name, password, demo=False, *, config=None, assets=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     def encode(data):
@@ -553,7 +685,9 @@ def seal(problems, name, password, demo=False, *, config=None):
     key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS, 32)
     # The catalog carries the effective name. The topic whitelist is author-only.
     settings = {k: v for k, v in (config or {}).items() if k not in ("name", "topics")}
-    payload = {"config": settings, "problems": problems} if settings else problems
+    payload = {"config": settings, "problems": problems} if settings or assets else problems
+    if assets:
+        payload["assets"] = assets
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     aad = ("ProblemLab/1\n" + name).encode()
     ciphertext = AESGCM(key).encrypt(iv, data, aad)
@@ -619,7 +753,9 @@ def main():
         parser.error("specify a source file or use --list")
     if args.source.resolve() == path.resolve():
         parser.error("choose a catalog separate from the source")
-    config, problems = compile_source(read_source(args.source), exhaustive=args.check, preview=args.preview)
+    assets = {}
+    config, problems = compile_source(read_source(args.source), directory=args.source.parent, assets=assets,
+                                       exhaustive=args.check, preview=args.preview)
     default_name = config.get("name", args.source.stem)
     name = require_text(args.name if args.name is not None else default_name, "set name")
     counts = [variant_count(problem) for problem in problems]
@@ -645,7 +781,7 @@ def main():
             parser.error("choose a strong, private password")
         if password != getpass.getpass("Confirm password: "):
             parser.error("passwords differ")
-    entry = seal(problems, name, password, args.demo, config=config)
+    entry = seal(problems, name, password, args.demo, config=config, assets=assets)
     catalog[index:index+1] = [entry]
     save_catalog(path, catalog)
     print(f"Saved {name!r} in {path}")

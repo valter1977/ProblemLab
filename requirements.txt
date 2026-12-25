@@ -1,3 +1,4 @@
 cryptography>=42
 # Only needed for LaTeX when Pandoc is not already installed.
 pypandoc_binary>=1.13
+Pillow>=10

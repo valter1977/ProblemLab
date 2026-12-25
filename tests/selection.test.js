@@ -66,11 +66,11 @@ test("seeded exam and full listing use different topic rules", async () => {
   const {problems,config} = await decryptSet(entry,"demo");
   const exam = select.select(problems,{min:1,max:5,count:config.default_count,
     seed:"85",spread:config.spread_evenly});
-  assert.deepEqual(exam.map(x=>x.title),["Discharging a capacitor","Sun","Speed of a cyclist"]);
+  assert.deepEqual(exam.map(x=>x.title),["Discharging a capacitor","Sun","Cyclist"]);
   assert.ok(exam[2].answer.includes("33.1&nbsp;km"));
   const all = select.listAll(problems,"85");
   assert.deepEqual(all,select.listAll(problems,"85"));
-  assert.deepEqual(all.map(x=>x.title),["Speed of a cyclist","Thin lens","Ballistics",
+  assert.deepEqual(all.map(x=>x.title),["Cyclist","Thin lens","Ballistics",
     "Discharging a capacitor","Sun"]);
 });
 
@@ -95,7 +95,7 @@ test("all 18 capacitor choices produce the correct discharge time", async () => 
     const t = r*c*0.0005*Math.log(100/f);
     assert.ok(a.endsWith(" "+Number(t.toPrecision(3))+"&nbsp;s."));
   });
-  p.inputs.fraction.choices=[0];
+  p.inputs.percentage.choices=[0];
   assert.throws(()=>select.instantiate(p,()=>0),/Undefined numerical/);
 });
 
@@ -209,4 +209,28 @@ test("constants preserve precision, literal strings and the seeded draw sequence
   const base = {inputs,outputs:{},steps:[],templates:["{a}","{b}"]};
   const extra = {...base,inputs:{...p.inputs,...inputs}};
   assert.deepEqual(select.listAll([base,extra],"A"),select.listAll([base,base],"A"));
+});
+
+test("encrypted images resolve across fixed strings and seeded choices", async () => {
+  const script = [
+    "import compile_set as c, json",
+    "from pathlib import Path",
+    "path = Path('examples/images.json')",
+    "assets = {}",
+    "config, bank = c.compile_source(c.read_source(path), directory=path.parent, assets=assets)",
+    "print(json.dumps(c.seal(bank, config['name'], 'demo', True, config=config, assets=assets)))"
+  ].join("\n");
+  const demo = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", script],
+    {cwd:root, encoding:"utf8"}));
+  const {assets, problems} = await decryptSet(demo, "demo");
+  assert.equal(Object.keys(assets).length, 2);
+  for (const [draw, side] of [[0,"left"],[0.99,"right"]]) {
+    const [q,a] = select.instantiate(problems[0],()=>draw);
+    assert.ok(q.includes('class="'+side+'"'));
+    assert.ok(a.includes('class="center"'));
+    for (const text of [q,a]) {
+      const key = text.match(/src="([^"]+)"/)[1];
+      assert.ok(assets[key].startsWith("data:image/svg+xml;base64,"));
+    }
+  }
 });

@@ -1,5 +1,6 @@
 """Run against a demo catalog compiled from examples/physics.json with --demo."""
 import argparse
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -42,7 +43,7 @@ def exercise(page, path):
     questions = page.locator(".question")
     headings = page.locator("#problems .topic")
     expect(questions).to_have_count(3)
-    titles = ["Speed of a cyclist", "Thin lens", "Ballistics", "Discharging a capacitor", "Sun"]
+    titles = ["Cyclist", "Thin lens", "Ballistics", "Discharging a capacitor", "Sun"]
     topics = dict(zip(titles, ["mechanics", "optics", "mechanics", "circuits", "optics"]))
     assert {topics[t] for t in headings.all_text_contents()} == set(topics.values())
     initial = questions.all_text_contents()
@@ -75,6 +76,34 @@ def exercise(page, path):
     expect(page.locator("#seed")).to_have_value("2026")
     page.click("#relock")
     expect(page.locator("#password")).to_have_value("")
+
+    if page.locator("#set option", has_text="Images").count():
+        page.select_option("#set", label="Images")
+        page.click("#demo")
+        page.click("#unlock")
+        page.click("#listAll")
+        diagram = page.locator(".question img")
+        diagram.evaluate("img => img.decode()")
+        assert diagram.evaluate("img => ['left','right'].includes(getComputedStyle(img).float)")
+        solution = page.locator(".answer img")
+        expect(solution).to_have_count(0)
+        page.click(".reveal")
+        solution.evaluate("img => img.decode()")
+        assert diagram.evaluate("img => img.style.width") in ("15.5em", "45%")
+        assert solution.evaluate("img => img.style.width") == "20rem"
+        for width in [320, 1280]:
+            page.set_viewport_size({"width":width, "height":850})
+            assert solution.evaluate("""img => {
+                const a = img.getBoundingClientRect(), b = img.parentElement.getBoundingClientRect();
+                return a.width <= b.width && Math.abs(a.left + a.right - b.left - b.right) < 2;
+            }""")
+        page.emulate_media(media="print")
+        expect(solution).to_be_hidden()
+        expect(diagram).to_be_visible()
+        page.emulate_media(media="screen")
+        page.click("#relock")
+        expect(diagram).to_have_count(0)
+        page.select_option("#set", label="Physics")
 
     # Exercise localization and untitled problems without a second demo file.
     page.evaluate("""() => {
@@ -115,7 +144,7 @@ if __name__ == "__main__":
     parser.add_argument("paths", type=Path, nargs="*", default=[Path("web/index.html")])
     args = parser.parse_args()
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         for item in args.paths:
             page = browser.new_page()
             exercise(page, item)
