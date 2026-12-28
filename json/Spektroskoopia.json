@@ -10,14 +10,129 @@
         "Dispersioon",
         "Fotoefekt",
         "Poisson",
-        "Molvib",
-        "Beer"
+        "Võnkumine",
+        "Beer",
+        "Spektrijoon",
+        "Luminestsents",
+        "Michelson"
       ],
       "min_difficulty": 1,
       "max_difficulty": 5,
       "default_count": 3,
       "spread_evenly": true
     }
+  },
+  {
+    "title": "Michelsoni interferomeeter",
+    "topic": "Michelson", "difficulty": 4,
+    "variables": {
+      "half_wave_1": {
+        "random": [1.1, 2.4]
+      },
+      "wavelength_1": {
+        "formula": "2 * half_wave_1",
+        "format": ".1f", "unit": "µm"
+      },
+      "half_wave_2": {
+        "random": [3.1, 4.6]
+      },
+      "wavelength_2": {
+        "formula": "2 * half_wave_2",
+        "format": ".1f", "unit": "µm"
+      },
+      "speed": {
+        "choices": [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6],
+        "format": ".2f", "unit": "mm s<sup>&minus;1</sup>"
+      },
+      "frequency_1": {
+        "formula": "2e3 * speed / wavelength_1",
+        "format": ".3g", "unit": "Hz"
+      },
+      "frequency_2": {
+        "formula": "2e3 * speed / wavelength_2",
+        "format": ".3g", "unit": "Hz"
+      }
+    },
+    "question": "Michelsoni interferomeetris peegel liigub ühtlase kiirusega {speed}. Seadmesse sisenevas kiirguses esinevad lainepikkused {wavelength_1} ja {wavelength_2}. Millistel sagedustel (Hz) on tuvastatavad ostsillatsioonid detektori signaalis?",
+    "answer": "Sagedused on {frequency_1} ja {frequency_2}."
+  },
+  {
+    "title": "Luminestsents",
+    "topic": "Luminestsents", "difficulty": 3,
+    "variables": {
+      "wl_ex": {
+        "choices": [260, 280, 300, 320, 340, 360, 380, 400],
+        "format": ".0f", "unit": "nm"
+      },
+      "wl_em": {
+        "choices": [510, 530, 550, 570, 590, 610, 630, 650],
+        "format": ".0f", "unit": "nm"
+      },
+      "absorbed_percentage": {
+        "random": [40, 60],
+        "format": ".0f", "unit": "%"
+      },
+      "yield_percentage": {
+        "random": [65, 90],
+        "format": ".0f", "unit": "%"
+      },
+      "incident_power": {
+        "random": [2, 10],
+        "format": ".1f", "unit": "mW"
+      },
+      "emitted_power": {
+        "formula": "1e-4 * absorbed_percentage * yield_percentage * (wl_ex / wl_em)",
+        "format": ".3g", "unit": "mW"
+      }
+    },
+    "question": "Materjal neelab {wl_ex} juures {absorbed_percentage} langevast kiirgusest ja luminestseerub {wl_em} juures kvantsaagisega {yield_percentage}. Kui suur on luminestsentskiirguse koguvõimsus kui ergastava kiirgusallika võimsus on {incident_power}?",
+    "answer": "Kiirguse võimsus on {emitted_power}."
+  },
+  {
+    "title": "Kiirguslik eluiga",
+    "topic": "Luminestsents", "difficulty": 2,
+    "variables": {
+      "measured": {
+        "random": [2, 8],
+        "format": ".1f", "unit": "ns"
+      },
+      "yield_percentage": {
+        "random": [35, 65],
+        "format": ".0f", "unit": "%"
+      },
+      "lifetime": {
+        "formula": "measured * 100 / yield_percentage",
+        "format": ".3g", "unit": "ns"
+      }
+    },
+    "question": "Fluorestsentsi elueaks mõõdeti {measured} ja kvantsaagiseks {yield_percentage}. Kui suur on fluorofoori sisemine kiirguslik eluiga?",
+    "answer": "Kiirguslik eluiga on {lifetime}."
+  },
+  {
+    "title": "Loomulik laius",
+    "topic": "Spektrijoon", "difficulty": 4,
+    "variables": {
+      "wavelength": {
+        "random": [400, 600],
+        "format": ".0f", "unit": "nm"
+      },
+      "frequency_Hz": {
+        "formula": "speed_of_light / (wavelength * 1e-9)"
+      },
+      "lifetime": {
+        "random": [5, 15],
+        "format": ".3g", "unit": "ns"
+      },
+      "linewidth_Hz": {
+        "formula": "1 / (2 * pi * lifetime * 1e-9)"
+      },
+      "linewidth_pm": {
+        "formula": "1e3 * wavelength * (linewidth_Hz / frequency_Hz)",
+        "format": ".3g", "unit": "pm"
+      }
+    },
+    "question": "Aatomi ergastatud seisundi optiline eluiga on {lifetime} ja põhiolekusse siirdumisel tekib kiirgus lainepikkusega {wavelength}. Kui suur on selle kiirgusjoone loomulik laius pikomeetrites?",
+    "answer": "Spektrijoone laius on {linewidth_pm}."
   },
   {
     "title": "Nähtav valgus",
@@ -387,7 +502,7 @@
   },
   {
     "title": "Infrapunaneeldumine",
-    "topic": "Molvib", "difficulty": 3,
+    "topic": "Võnkumine", "difficulty": 3,
     "variables": {
       "gas": {
         "choices": [
@@ -415,7 +530,7 @@
   },
   {
     "title": "Infrapunaneeldumine",
-    "topic": "Molvib", "difficulty": 4,
+    "topic": "Võnkumine", "difficulty": 4,
     "variables": {
       "gas": {
         "choices": [
@@ -468,7 +583,7 @@
   },
   {
     "title": "Infrapunaneeldumine",
-    "topic": "Molvib", "difficulty": 4,
+    "topic": "Võnkumine", "difficulty": 4,
     "variables": {
       "gas": {
         "choices": [
@@ -504,7 +619,7 @@
   },
   {
     "title": "Infrapunaneeldumine",
-    "topic": "Molvib", "difficulty": 4,
+    "topic": "Võnkumine", "difficulty": 4,
     "variables": {
       "frequency": {
         "value": 2328,
@@ -540,6 +655,33 @@
       }
     },
     "question": "Toonitud (lisandeid sisaldava) klaasplaadi paksus on {thickness} ja selle läbilaskvusteguriks teatud lainepikkusel mõõdeti {transm}. Samasuguse läbipaistva (lisanditeta) klaasplaadi läbilaskvusteguriks saadi {reference}. Arvuta toonitud klaasi neeldumistegur!",
+    "answer": "Neeldumistegur on {alpha}."
+  },
+  {
+    "title": "Neeldumine",
+    "topic": "Neeldumisseadus", "difficulty": 3,
+    "variables": {
+      "thickness": {
+        "choices": [3, 5, 8],
+        "format": ".1f", "unit": "mm"
+      },
+      "percentage": {
+        "random": [5, 15],
+        "format": ".1f", "unit": "%"
+      },
+      "refractive_index": {
+        "random": [1.5, 2.0],
+        "format": ".1f"
+      },
+      "reflection": {
+        "formula": "(1 - refractive_index)**2 / (1 + refractive_index)**2"
+      },
+      "alpha": {
+        "formula": " -log(0.01 * percentage / (1 - reflection)**2) / thickness",
+        "format": ".3g", "unit": "cm<sup>&minus;1</sup>"
+      }
+    },
+    "question": "Klaasplaadi paksus on {thickness} ja klaasi murdumisnäitaja {refractive_index}. Teatud lainepikkusel laseb klaasplaat läbi {percentage} valgusest. Hinnake klaasi neeldumistegurit sellel lainepikkusel!",
     "answer": "Neeldumistegur on {alpha}."
   },
   {

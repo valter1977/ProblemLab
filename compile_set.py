@@ -35,7 +35,10 @@ CONSTANTS = {
     "planck_const": 6.62607015e-34, "elementary_charge": 1.602176634e-19,
     "avogadro_const": 6.02214076e23, "boltzmann_const": 1.380649e-23,
     "gas_const": 8.31446261815324, "standard_gravity": 9.80665,
-    "electron_mass": 9.1093837139e-31, "electronvolt": 1.602176634e-19
+    "electron_mass": 9.1093837139e-31, "electronvolt": 1.602176634e-19,
+    "proton_mass": 1.67262192e-27, "neutron_mass": 1.67492750056e-27,
+    "vacuum_permittivity": 8.8541878188e-12, "vacuum_permeability": 1.25663706127e-2,
+    "stefan_boltzmann_const": 5.670374419e-8
 }
 FUNCTIONS = {name: getattr(math, name) for name in
              "sqrt exp log log10 sin cos tan asin acos atan atan2 radians degrees hypot floor ceil".split()}
