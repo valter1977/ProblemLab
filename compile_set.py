@@ -6,6 +6,8 @@ import argparse
 import ast
 import base64
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, localcontext
+from fractions import Fraction
+import unicodedata
 import functools
 import html
 import io
@@ -403,10 +405,23 @@ def inward_limit(value, fmt, direction):
     return int(rounded) if mode == "d" else float(rounded)
 
 
+def stepped_choices(name, bounds):
+    # Decimal input such as 0.3 must land exactly on the grid 0, 0.1, 0.2, ...
+    low, high, step = (Fraction(str(number(x))) for x in bounds)
+    if low > high or step <= 0:
+        raise ValueError(f"{name}.random requires minimum <= maximum and a positive step")
+    count = (high - low) // step + 1
+    if count > 1_000_000:
+        raise ValueError(f"{name}.random expands to more than a million choices")
+    def numeric(x):
+        return int(x) if x.denominator == 1 else float(x)
+    return [numeric(low + i * step) for i in range(count)]
+
+
 def validate_range(name, spec):
     bounds = spec["random"]
     if not isinstance(bounds, list) or len(bounds) != 2:
-        raise ValueError(f"{name}.random requires [minimum, maximum]")
+        raise ValueError(f"{name}.random requires [minimum, maximum] or [minimum, maximum, step]")
     low, high = map(number, bounds)
     if low > high:
         raise ValueError(f"{name}.random minimum exceeds maximum")
@@ -481,9 +496,29 @@ def runtime_template(template, specs, expressions, markers):
     return parts
 
 
-def compile_problem(item, expressions, markers, images, exhaustive=False, preview=False):
+def topic_names(topic):
+    return topic if isinstance(topic, list) else [topic]
+
+
+def topic_key(name):
+    return unicodedata.normalize("NFC", name).lower()
+
+
+def compile_problem(item, expressions, markers, images, exhaustive=False, preview=False,
+                    allowed_topics=None):
     check_fields(item, "topic title difficulty variables problem question answer")
-    topic = require_text(item["topic"], "topic")
+    names = topic_names(item["topic"])
+    if not names:
+        raise ValueError("topic must contain at least one name")
+    topics = []
+    for raw in names:
+        name = require_text(raw, "topic")
+        if allowed_topics and raw not in allowed_topics:
+            raise ValueError(f"topic {raw!r} is missing from config.topics")
+        topics.append(name)
+    if len(set(map(topic_key, topics))) != len(topics):
+        raise ValueError("duplicate topic in problem")
+    topic = topics[0] if len(topics) == 1 else topics
     title = require_text(item["title"], "title") if "title" in item else None
     difficulty = item["difficulty"]
     if type(difficulty) is not int or not 1 <= difficulty <= 2**31 - 1:
@@ -517,6 +552,8 @@ def compile_problem(item, expressions, markers, images, exhaustive=False, previe
         if len(spec.keys() & {"value", "choices", "random", "formula"}) != 1:
             raise ValueError(f"{name} requires exactly one of value, choices, random or formula")
         spec = {k:v for k,v in spec.items() if k != "comment"}
+        if isinstance(spec.get("random"), list) and len(spec["random"]) == 3:
+            spec["choices"] = stepped_choices(name, spec.pop("random"))
         if not re.fullmatch(r"(?:\.\d{1,2})?[eEfFgG]|d", spec.get("format", ".6g")):
             raise ValueError(f"bad numeric format for {name}")
         unit = spec.get("unit", "")
@@ -641,11 +678,8 @@ def compile_source(source, *, exhaustive=False, preview=False, directory=None, a
         try:
             if isinstance(item, dict) and "config" in item:
                 raise ValueError("config is allowed only once as the first array element")
-            if allowed_topics:
-                topic = item["topic"]
-                if not isinstance(topic, str) or topic not in allowed_topics:
-                    raise ValueError(f"topic {topic!r} is missing from config.topics")
-            problems.append(compile_problem(item, local_math, markers, images, exhaustive, preview))
+            problems.append(compile_problem(item, local_math, markers, images, exhaustive, preview,
+                                            allowed_topics))
             for tex in local_math:
                 expressions.setdefault(tex, label)
         except (ValueError, TypeError, SyntaxError, KeyError, ArithmeticError) as err:
@@ -731,7 +765,7 @@ def main():
     parser.add_argument("--replace", action="store_true", help="permit replacing a set with this name")
     parser.add_argument("--demo", action="store_true", help="PUBLIC example only, use the public password 'demo'")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--check", action="store_true", help="check all combinations of choices and each random range's bounds and midpoint without saving")
+    group.add_argument("--check", action="store_true", help="check all choices and stepped values with each continuous range's bounds and midpoint without saving")
     group.add_argument("--preview", action="store_true", help="print one variant per problem without saving")
     group.add_argument("--list", action="store_true", help="list public set names")
     group.add_argument("--remove", metavar="NAME", help="remove a set from the catalog")
@@ -763,11 +797,11 @@ def main():
     name = require_text(args.name if args.name is not None else default_name, "set name")
     counts = [variant_count(problem) for problem in problems]
     summary = "random ranges" if None in counts else f"{sum(counts)} variants"
-    print(f"{len(problems)} problems, {len({x['topic'].casefold() for x in problems})} topics, "
-          f"{summary}")
+    topics = {topic_key(t) for p in problems for t in topic_names(p["topic"])}
+    print(f"{len(problems)} problems, {len(topics)} topics, {summary}")
     if args.preview:
         for i, item in enumerate(problems, start=1):
-            print(f"\n{i}. {item['title'] or item['topic']} ({item['difficulty']})")
+            print(f"\n{i}. {item['title'] or ', '.join(topic_names(item['topic']))} ({item['difficulty']})")
             print(*item["templates"], sep="\n")
     if args.preview or args.check:
         return

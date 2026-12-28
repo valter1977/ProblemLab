@@ -234,3 +234,48 @@ test("encrypted images resolve across fixed strings and seeded choices", async (
     }
   }
 });
+
+test("overlapping topics constrain capacity and both selection modes", () => {
+  const bank = [[["speed","energy"],1], [["ENERGY","speed"],2],
+                [["speed"],3], [" energy ",4], [["mass","time"],5]].map(
+    ([topic,difficulty]) => ({topic,difficulty,inputs:{},outputs:{},steps:[],templates:["q","a"]}));
+  assert.equal(select.group(bank,1,5).length,4);
+  assert.equal(select.capacity(select.group(bank,1,5)),3);
+  assert.equal(select.capacity(select.group(bank,1,3)),1);
+  assert.equal(select.listAll(bank,"demo").length,5);
+  for (const spread of [false,true]) {
+    for (let i=0; i<20; ++i) {
+      const options = {min:1,max:5,count:3,seed:String(i),spread};
+      const exam = select.select(bank,options);
+      assert.deepEqual(exam.map(p => p.difficulty).sort(),[3,4,5]);
+      assert.deepEqual(select.select(bank,options),exam);
+      assert.throws(() => select.select(bank,{...options,count:4}),RangeError);
+    }
+  }
+});
+
+test("capacity and balanced selection agree with exhaustive search", () => {
+  const bank = ["ab","bc","cd","de","ef","fa","ace","gh","hi","ij"].map((s,i) =>
+    ({topic:[...s],difficulty:[1,6,2,5,4,3,3,4,1,6][i],
+      inputs:{},outputs:{},steps:[],templates:["q","a"]}));
+  const valid = exam => {
+    const names = exam.flatMap(select.topicNames);
+    return new Set(names).size === names.length;
+  };
+  const cost = exam => exam.map(p=>p.difficulty).sort((a,b)=>a-b)
+    .reduce((sum,d,i)=>sum+((d-1)*(exam.length-1)-5*i)**2,0);
+  const optimum = [0];
+  for (let mask=1; mask<2**bank.length; mask++) {
+    const exam = bank.filter((_,i)=>mask & (1<<i));
+    if (valid(exam)) optimum[exam.length] = Math.min(optimum[exam.length] ?? Infinity,cost(exam));
+  }
+  assert.equal(select.capacity(select.group(bank,1,6)),optimum.length-1);
+  for (let count=1; count<optimum.length; count++) {
+    for (const spread of [false,true]) {
+      const exam = select.select(bank,{count,min:1,max:6,seed:"test",spread});
+      assert.equal(exam.length,count);
+      assert.ok(valid(exam));
+      if (spread) assert.equal(cost(exam),optimum[count]);
+    }
+  }
+});

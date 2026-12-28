@@ -8,7 +8,7 @@ The program was mostly vibecoded with the help of GPT-6.3 Astra.
 
 1. Extract the archive and open `web/index.html` in a modern browser with Web Crypto and MathML support. Keep the directory structure intact.
 2. Select **Physics** and then click **Use demo password** (or type `demo` and click **Unlock set**).
-3. Click **List all** to get an overview of the entire set or click **Generate** to select randomly the specified number of problems (each about different topic).
+3. Click **List all** to get an overview of the entire set or click **Generate** to select randomly the specified number of problems without repeating a topic.
 4. Click **Print exam** for a student copy without answers. Use your browser’s print dialog to save a PDF. Click **Lock set** to clear the page and return to the problem set selection view.
 
 If your browser restricts local files, serve the public directory on the loopback interface and open [the local page](http://127.0.0.1:8000/).
@@ -106,6 +106,8 @@ A problem set is described as an array of UTF-8 JSON objects. Optinally, you can
 ]
 ```
 
+Use `"topic": "speed"` or `"topic": ["speed"]` for one topic. A problem with `"topic": ["speed", "energy"]` uses both topics. If selected, it rules out every other problem tagged with either one. Topic arrays must contain at least one name, with no blanks or duplicates. Selection ignores surrounding whitespace, capitalization and differences in Unicode normalization. When `config.topics` is present, each name must also match an entry exactly.
+
 An optional `title` supplies a student-facing heading. Every problem has a `topic`, positive integer `difficulty`, an optional ordered `variables` object, and two strings named `question` (or `problem`) and `answer`. The latter specify the templates for question and answer, and both may reference any defined variable using `{variable_name}`.
 
 The configuration settings are as follows.
@@ -116,7 +118,7 @@ The configuration settings are as follows.
 | `language` | `en` | Choose `en` for English or `et` for Estonian. The interface and guide switch after unlocking. Authors supply the actual problem and answer text. |
 | `min_difficulty` | 1 | Initial lower limit, inclusive. |
 | `max_difficulty` | Unlimited | Initial upper limit, inclusive. Omit the field for unlimited difficulty. The highest available level supplies the endpoint for balancing. |
-| `default_count` | 5 | The suggested count is capped at the number of eligible topics. |
+| `default_count` | 5 | The suggested count is capped at the maximum number of problems with no shared topics. |
 | `spread_evenly` | `true` | Initial checkbox state. |
 | `topics` | Any topic | Nonempty list of allowed topic strings. Spelling, capitalization and whitespace must match exactly. Unused topics are allowed. |
 
@@ -130,20 +132,30 @@ Give each variable exactly one of `value`, `choices`, `random` or `formula`.
 - Use `choices` for independent alternatives. The browser samples one value from each list.
 - Use `random` for a seeded numerical draw between two bounds.
 - Use `formula` for a single numerical expression referencing constants and previously defined variables. Keep the keys in dependency order. Do not sort them alphabetically. Assignments, multiple statements, forward references and cycles are rejected.
-- Use optional `format` and `unit` fields for display. Only explicitly formatted random draws are rounded before calculations. Helper variables need never appear in the text.
+- Use optional `format` and `unit` fields for display. Only explicitly formatted continuous draws are rounded before calculations. Helper variables need never appear in the text.
 - An optional `comment` on any variable stays in the source file. The compiler omits it from the encrypted data.
 
 Each random variable gets one independent draw per problem, shared by every occurrence in the question, answer and formulas. Reusing the seed and settings reproduces the random draws.
 
-If using `random`, the browser samples uniformly over the continuous interval, then rounds using the specified format before evaluating formulas. Use `.0f` or `d` for whole numbers, `.1f` for tenths, `.3g` for three significant digits, or `.2e` for scientific notation with two decimal places. Rounding a continuous draw can make endpoint values less frequent. Use `choices` to give each listed value equal probability.
+With a positive third number, `random` is shorthand for equally likely discrete `choices`. Start at the minimum and add the step until the next value would exceed the maximum.
+
+| Stepped range | Equivalent choices |
+| --- | --- |
+| `[15, 35, 5]` | `[15, 20, 25, 30, 35]` |
+| `[10, 17, 2]` | `[10, 12, 14, 16]` |
+| `[0, 0.3, 0.1]` | `[0, 0.1, 0.2, 0.3]` |
+
+The compiler expands each stepped range into a list of up to 1,000,000 values. The equivalent list gives the same seeded results. As with other choices, `format` affects only display and `--check` tests every value in combination with the other variables.
+
+With two bounds and no step, the browser samples uniformly over the continuous interval, then rounds using the specified format before evaluating formulas. Use `.0f` or `d` for whole numbers, `.1f` for tenths, `.3g` for three significant digits, or `.2e` for scientific notation with two decimal places. Rounding a continuous draw can make endpoint values less frequent. Use `choices` to give each listed value equal probability.
 
 The compiler finds the first and last representable values inside the bounds and rejects empty ranges. For example, `[1.01, 1.99]` with `.1f` gives values from 1.1 through 1.9. Omit `format` to keep the full draw for calculations and use the standard `.6g` display. Choose an explicit format whenever the student should calculate from the exact displayed data.
 
-For `--check`, the compiler samples each range independently at its midpoint and both bounds. It applies the usual rounding and range limits, then removes duplicate samples within each range. A fixed range therefore contributes just one value.
+For `--check`, the compiler samples each continuous range independently at its midpoint and both bounds. It applies the usual rounding and range limits, then removes duplicate samples within each range. A fixed range therefore contributes just one value.
 
 For example, with `f` in `[10, 20]` and `d` in `[15, 25]`, the compiler checks up to nine pairs. The midpoint pair works for `1 / (1/f - 1/d)`, but the check catches division by zero when both values are 15. A failure between sample points can still go undetected.
 
-With `n` random ranges, each combination of choices requires up to `3^n` evaluations. Two ranges and a list of four choices give up to 36 evaluations for that problem.
+With `n` continuous ranges, each combination of choices requires up to `3^n` evaluations. Two ranges and a list of four choices give up to 36 evaluations for that problem.
 
 ## Strings and records
 
@@ -227,9 +239,9 @@ Use `<img>` in questions, answers, fixed string values, string choices or text f
 
 ## Selection and reproducibility
 
-Blank limits and counts follow the set configuration. A request exceeding the available topic count displays a validation message.
+Blank limits and counts follow the set configuration. The app displays the largest possible exam size within the difficulty limits. For example, problems tagged `["speed", "energy"]`, `"speed"` and `"energy"` allow a maximum of two questions. Only the two single-topic problems fit together.
 
-With **Spread evenly** checked, the app places equally spaced targets between the two limits and assigns each to a distinct topic. A minimum-cost assignment minimizes the sum of squared deviations from the target levels. The seed affects ties, order and the numerical variants. For one question, a single difficulty, or when balancing is off, the app randomly samples distinct eligible topics and then one eligible problem per topic.
+With **Spread evenly** checked, the app places equally spaced targets between the two limits and minimizes the sum of squared deviations subject to the topic constraint. The seed affects ties, order and numerical variants. For one question, a single difficulty, or when balancing is off, the app shuffles eligible topic sets and skips any choice that would prevent a complete exam. It then samples one problem per selected topic set. Large banks with many overlapping topics can take longer to solve.
 
 A blank seed creates a fresh draw. Click the displayed seed to put it back in the settings. Reproduction requires the same source data and order, settings, seed and selection code. Save the original catalog and code with any exam you need to reproduce. A seed is a selection aid and has no role in encryption.
 

@@ -15,15 +15,68 @@ const ExamSelection = (() => {
     };
   }
 
+  function topicNames(problem) {
+    return [problem.topic].flat().map(t => t.trim().normalize("NFC").toLowerCase());
+  }
+
   function group(problems, min, max) {
     const groups = new Map();
     for (const problem of problems) {
       if (problem.difficulty < min || problem.difficulty > max) continue;
-      const topic = problem.topic.trim().normalize("NFC").toLowerCase();
-      if (!groups.has(topic)) groups.set(topic, []);
-      groups.get(topic).push(problem);
+      const names = topicNames(problem).sort();
+      const key = JSON.stringify(names);
+      if (!groups.has(key)) groups.set(key, {names, problems: []});
+      groups.get(key).problems.push(problem);
     }
-    return Array.from(groups.values());
+    return [...groups.values()];
+  }
+
+  function disjoint(a, b) {
+    return !a.names.some(t => b.names.includes(t));
+  }
+
+  // A singleton can always replace a larger group containing its topic
+  // when computing capacity. Selection itself still considers both.
+  function capacity(groups, memo = new Map()) {
+    if (!groups.length) return 0;
+    if (groups.every(g => g.names.length === 1)) return groups.length;
+    const singles = new Set(groups.filter(g => g.names.length === 1).map(g => g.names[0]));
+    const remaining = groups.filter(g => !g.names.some(t => singles.has(t)));
+    const byTopic = new Map();
+    for (const g of remaining) {
+      for (const t of g.names) {
+        if (!byTopic.has(t)) byTopic.set(t, []);
+        byTopic.get(t).push(g);
+      }
+    }
+    // Solve independent components separately. Within each, either take
+    // the pivot and remove its neighbors, or skip it.
+    let total = singles.size;
+    const unseen = new Set(remaining);
+    for (const pivot of unseen) {
+      const component = [pivot];
+      unseen.delete(pivot);
+      for (const g of component) {
+        for (const t of g.names) {
+          for (const other of byTopic.get(t) || []) {
+            if (unseen.delete(other)) component.push(other);
+          }
+          byTopic.delete(t);
+        }
+      }
+      if (component.length <= 2 || pivot.names.some(t => component.every(g => g.names.includes(t)))) {
+        total++;
+        continue;
+      }
+      const key = JSON.stringify(component.map(g => JSON.stringify(g.names)).sort());
+      if (!memo.has(key)) {
+        const rest = component.slice(1);
+        const take = 1 + capacity(rest.filter(g => disjoint(pivot, g)), memo);
+        memo.set(key, take >= rest.length ? take : Math.max(take, capacity(rest, memo)));
+      }
+      total += memo.get(key);
+    }
+    return total;
   }
 
   function shuffle(items, random) {
@@ -35,7 +88,7 @@ const ExamSelection = (() => {
   }
 
   // Rectangular Hungarian algorithm. A row is a target difficulty and a column
-  // a topic. It assigns every target to a different topic at minimum total cost.
+  // a shared topic. Overlap between columns is handled by balanced().
   function assign(costs) {
     const n = costs.length, m = costs[0].length;
     const u = new Float64Array(n + 1), v = new Float64Array(m + 1);
@@ -228,25 +281,86 @@ const ExamSelection = (() => {
     }
   }
 
+  function balanced(groups, count, distance, pick) {
+    let best = Infinity, result;
+    function search(pool) {
+      if (pool.length < count || best === 0) return;
+      // Assign each group to one of its topics, favoring common ones.
+      // Groups in the same column can never coexist. Ignoring conflicts
+      // between columns gives a lower bound on the cost of a valid exam.
+      const frequency = new Map(), buckets = new Map();
+      for (const g of pool) {
+        for (const t of g.names) frequency.set(t, (frequency.get(t) || 0) + 1);
+      }
+      for (const g of pool) {
+        const key = g.names.reduce((a,b) => frequency.get(a) >= frequency.get(b) ? a : b);
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(g);
+      }
+      const columns = [...buckets.values()];
+      if (columns.length < count) return;
+      const winners = [];
+      const costs = Array.from({length: count}, (_, slot) => {
+        winners[slot] = [];
+        return columns.map(bucket => {
+          let cost = Infinity, winner;
+          for (const g of bucket) {
+            for (const p of g.problems) {
+              const d = distance(p, slot);
+              if (d < cost) { cost = d; winner = g; }
+            }
+          }
+          winners[slot].push(winner);
+          return cost;
+        });
+      });
+      const assignment = assign(costs);
+      const score = assignment.reduce((sum, col, slot) => sum + costs[slot][col], 0);
+      if (score >= best) return;
+      const selected = assignment.map((col, slot) => winners[slot][col]);
+      const seen = new Set();
+      for (const g of selected) {
+        if (g.names.some(t => seen.has(t))) {
+          // Every valid exam either skips g or excludes all its neighbors.
+          for (const branch of [pool.filter(h => h !== g),
+                                pool.filter(h => h === g || disjoint(g, h))]) {
+            if (score < best && capacity(branch) >= count) search(branch);
+          }
+          return;
+        }
+        for (const t of g.names) seen.add(t);
+      }
+      best = score;
+      result = selected.map((g, slot) =>
+        pick(g.problems.filter(p => distance(p, slot) === costs[slot][assignment[slot]])));
+    }
+    search(groups);
+    return result;
+  }
+
   function select(problems, { min, max, count, seed, spread }) {
     const random = randomFrom(seed);
     const pick = list => list[Math.floor(random() * list.length)];
-    const topics = shuffle(group(problems, min, max), random);
-    if (!Number.isInteger(count) || count < 1 || count > topics.length) {
-      throw new RangeError("Choose a count within the number of eligible topics.");
+    let pool = shuffle(group(problems, min, max), random);
+    if (!Number.isInteger(count) || count < 1 || count > capacity(pool)) {
+      throw new RangeError("Choose a count within the number of compatible problems.");
     }
-    let chosen;
+    const chosen = [];
     if (spread && count > 1 && min < max) {
-      // Scale targets by count-1 to avoid fractional tie-breaking errors.
       const distance = (problem, slot) =>
         ((problem.difficulty - min) * (count - 1) - slot * (max - min)) ** 2;
-      const costs = Array.from({ length: count }, (_, slot) => topics.map(topic =>
-        topic.reduce((best, p) => Math.min(best, distance(p, slot)), Infinity)));
-      chosen = assign(costs).map((topic, slot) =>
-        pick(topics[topic].filter(p => distance(p, slot) === costs[slot][topic])));
-      shuffle(chosen, random);
-    } else {
-      chosen = topics.slice(0, count).map(pick);
+      return materialize(shuffle(balanced(pool, count, distance, pick), random), random);
+    }
+    if (pool.every(g => g.names.length === 1)) {
+      return materialize(pool.slice(0, count).map(g => pick(g.problems)), random);
+    }
+    while (chosen.length < count) {
+      const [candidate, ...rest] = pool;
+      const compatible = rest.filter(g => disjoint(candidate, g));
+      if (chosen.length + 1 + capacity(compatible) >= count) {
+        chosen.push(pick(candidate.problems));
+        pool = compatible;
+      } else pool = rest;
     }
     return materialize(chosen, random);
   }
@@ -262,6 +376,6 @@ const ExamSelection = (() => {
     });
   }
 
-  return { group, select, listAll, instantiate };
+  return { group, topicNames, capacity, select, listAll, instantiate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ExamSelection;

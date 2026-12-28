@@ -109,13 +109,44 @@ class CompilerTests(unittest.TestCase):
     def test_invalid_ranges(self):
         item = {"topic":"Test", "difficulty":1, "title":"Invalid range",
                 "problem":"{x}", "answer":"{x}"}
-        invalid = [{"random":x} for x in [None, 42, [1], [1,2,3], [3,2],
+        invalid = [{"random":x} for x in [None, 42, [1], [1,2,3,4], [3,2], [1,2,0], [1,2,-1],
+                                            [1,2,True], [1,2,"1"], [3,2,1],
                                             ["1",2], [False,1], [1,float("inf")]]]
         invalid.extend([{"random":[1,2],"formula":"2"}, {"random":[1,2],"choices":[1]},
                         {"random":[1.01,1.09],"format":".1f"}])
         for spec in invalid:
             with self.subTest(spec=spec), self.assertRaisesRegex(ValueError,"Invalid range"):
                 compiler.compile_bank(dict(item,variables={"x":spec}))
+
+    def test_multiple_topics(self):
+        item = {"topic":"speed", "difficulty":1, "question":"Q", "answer":"A"}
+        config = {"config":{"topics":["speed","energy"]}}
+        def compile_topics(value):
+            return compiler.compile_bank([config, dict(item, topic=value)])[0]
+        self.assertEqual(compile_topics("speed"), compile_topics(["speed"]))
+        both = ["speed", "energy"]
+        self.assertEqual(compile_topics(both)["topic"], both)
+        for value in ([], ["speed", "unknown"], ["speed", 2], [" "], ["speed", "speed"]):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                compile_topics(value)
+
+    def test_stepped_choices(self):
+        def compile_x(spec):
+            return compiler.compile_bank({"topic":"test", "difficulty":1,
+                "question":"{x}", "answer":"{y}",
+                "variables":{"x":dict(spec, format=".0f", unit="m"),
+                             "y":{"formula":"2*x"}}}, exhaustive=True)
+        for bounds, values in [([15,35,5], [15,20,25,30,35]), ([10,17,2], [10,12,14,16]),
+                               ([1,2,3], [1]), ([3,3,1], [3]),
+                               ([-0.1,0.3,0.1], [-0.1,0,0.1,0.2,0.3])]:
+            with self.subTest(bounds=bounds):
+                self.assertEqual(compile_x({"random":bounds}), compile_x({"choices":values}))
+
+    def test_check_stepped_interior(self):
+        with self.assertRaisesRegex(ValueError, "division by zero"):
+            compiler.compile_bank({"topic":"test", "difficulty":1, "question":"{x}",
+                "answer":"{y}", "variables":{"x":{"random":[10,17,2]},
+                "y":{"formula":"1/(x-12)"}}}, exhaustive=True)
 
     def test_config(self):
         config, problems = compiler.compile_source(self.source)

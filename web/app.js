@@ -19,7 +19,7 @@
       difficulty: "Difficulty", show: "Show answer", hide: "Hide answer",
       problems: n => n + (n === 1 ? " problem" : " problems"),
       topics: n => n + (n === 1 ? " topic" : " topics"),
-      capacity: topics => topics + " available · One per topic",
+      capacity: n => "Up to " + n + " · No repeated topics",
       exam: total => "Exam · " + total, all: total => "The set contains " + total,
       limits: "Use positive whole numbers for both difficulty limits.",
       order: "Minimum difficulty cannot exceed the maximum.",
@@ -33,7 +33,7 @@
       count: "Ülesannete arv", min: "Min raskusaste", max: "Max raskusaste",
       spread: "Jaota ühtlaselt", generate: "Genereeri",
       list: "Kuva kõik", clear: "Tühjenda",
-      empty: "Seadista ja vajuta <strong>Genereeri</strong>.<br>Iga ülesanne käsitleb eri teemat.",
+      empty: "Seadista ja vajuta <strong>Genereeri</strong>.<br>Teemad ei kordu.",
       seed: "Seeme", seedLabel: "Juhuarvugeneraatori seeme",
       placeholder: "Seeme (valikuline)", pick: "Vali juhuslik seeme",
       reuse: "Kasuta seda seemet eksami seadetes", print: "Prindi",
@@ -41,7 +41,7 @@
       show: "Näita vastust", hide: "Peida vastus",
       problems: n => n + (n === 1 ? " ülesanne" : " ülesannet"),
       topics: n => n + (n === 1 ? " teema" : " teemat"),
-      capacity: topics => "Valikus on " + topics + " · Üks ülesanne teema kohta",
+      capacity: n => "Kuni " + n + " · Teemad ei kordu",
       exam: total => "Eksam · " + total, all: total => "Kogus on " + total,
       limits: "Mõlemad raskusastmed peavad olema positiivsed täisarvud.",
       order: "Minimaalne raskusaste ei tohi ületada maksimaalset raskusastet.",
@@ -144,7 +144,7 @@
       lowest = Math.min(lowest, p.difficulty);
       highest = Math.max(highest, p.difficulty);
     }
-    const topics = ExamSelection.group(data, lowest, highest).length;
+    const topics = new Set(data.flatMap(ExamSelection.topicNames)).size;
     byId("course").textContent = entry.name;
     const range = lowest === highest ? String(lowest) : lowest + "–" + highest;
     byId("summary").textContent = [ui.problems(problems.length), ui.topics(topics),
@@ -191,7 +191,7 @@
     if (!problems.length) return;
     const first = min.value === "" ? (defaults.min_difficulty ?? 1) : min.valueAsNumber;
     const last = max.value === "" ? (defaults.max_difficulty ?? highest) : max.valueAsNumber;
-    const available = ExamSelection.group(problems, first, last).length;
+    const available = ExamSelection.capacity(ExamSelection.group(problems, first, last));
     const defaultCount = Math.min(defaults.default_count ?? 5, available);
     count.placeholder = String(defaultCount);
     const n = count.value === "" ? defaultCount : count.valueAsNumber;
@@ -205,7 +205,7 @@
     } else if (!count.validity.valid || !Number.isSafeInteger(n) || n < 1 || n > available) {
       message = ui.invalidCount(available);
     }
-    byId("capacity").textContent = ui.capacity(ui.topics(available));
+    byId("capacity").textContent = ui.capacity(ui.problems(available));
     byId("configError").textContent = message;
     byId("generate").disabled = !!message;
     if (!message) return {min:first, max:last, count:n, spread:byId("spread").checked};
