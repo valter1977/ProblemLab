@@ -1,5 +1,7 @@
 # ProblemLab
 
+<img src="problemlab.png" style="width: 90%; display: block; margin: 0 auto 5px auto;" />
+
 ProblemLab generates a printable listing (**exam**) of randomly selected problems from a password-protected problem set, compiled from special JSON-formatted source files. The browser does all the interactive work. Python is required only when building a problem set. The web app needs no network access, CDN, account or database.
 
 The program was mostly vibecoded with the help of GPT-6.3 Astra.
@@ -81,11 +83,11 @@ A problem set is described as an array of UTF-8 JSON objects. Optinally, you can
     "difficulty": 2,
     "variables": {
       "focal_length": {
-        "choices": [10, 12.5, 15, 17.5, 20],
+        "choices": [12.5, 15, 17.5, 20],
         "format": ".0f", "unit": "cm"
       },
       "offset": {
-        "random": [10, 20]
+        "random": [10, 20, 0.2]
       },
       "object_distance": {
         "formula": "focal_length + offset", "format": ".0f", "unit": "cm"
@@ -106,7 +108,7 @@ A problem set is described as an array of UTF-8 JSON objects. Optinally, you can
 ]
 ```
 
-Use `"topic": "speed"` or `"topic": ["speed"]` for one topic. A problem with `"topic": ["speed", "energy"]` uses both topics. If selected, it rules out every other problem tagged with either one. Topic arrays must contain at least one name, with no blanks or duplicates. Selection ignores surrounding whitespace, capitalization and differences in Unicode normalization. When `config.topics` is present, each name must also match an entry exactly.
+Use `"topic": "speed"` or `"topic": ["speed"]` for a single topic and `"topic": ["speed", "energy"]` for multiple topics. If selected, it rules out every other problem tagged with the same topics. Topic arrays must contain at least one name, with no blanks or duplicates. Selection ignores surrounding whitespace, capitalization and differences in Unicode normalization. When `config.topics` is present, each name must also match an entry exactly.
 
 An optional `title` supplies a student-facing heading. Every problem has a `topic`, positive integer `difficulty`, an optional ordered `variables` object, and two strings named `question` (or `problem`) and `answer`. The latter specify the templates for question and answer, and both may reference any defined variable using `{variable_name}`.
 

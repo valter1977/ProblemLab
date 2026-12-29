@@ -4,10 +4,9 @@
       "name": "Physics",
       "language": "en",
       "topics": [
-        "mechanics",
+        "kinematics",
         "optics",
-        "circuits",
-        "electromagnetism"
+        "circuits"
       ],
       "default_count": 3,
       "spread_evenly": true
@@ -15,12 +14,12 @@
   },
   {
     "title": "Cyclist",
-    "topic": "mechanics",
+    "topic": "kinematics",
     "difficulty": 1,
     "variables": {
       "distance": {
-        "choices": [1.2, 1.8, 2.4],
-        "format": ".2f",
+        "random": [1.2, 2.4, 0.6],
+        "format": ".1f",
         "unit": "km"
       },
       "speed": {
@@ -43,19 +42,18 @@
     "difficulty": 2,
     "variables": {
       "focal_length": {
-        "choices": [10, 12.5, 15, 17.5, 20],
+        "random": [10, 20, 2.5],
         "format": ".0f", "unit": "cm"
       },
       "offset": {
-        "random": [10, 20]
+        "random": [10, 20, 0.2]
       },
       "object_distance": {
         "formula": "focal_length + offset", "format": ".0f", "unit": "cm"
       },
       "image_distance": {
         "formula": "1 / (1 / focal_length - 1 / object_distance)",
-        "format": ".3g",
-        "unit": "cm"
+        "format": ".3g", "unit": "cm"
       },
       "magnification": {
         "formula": "-image_distance / object_distance",
@@ -67,7 +65,7 @@
   },
   {
     "title": "Ballistics",
-    "topic": "mechanics",
+    "topic": "kinematics",
     "difficulty": 3,
     "variables": {
       "gravity": {
@@ -93,6 +91,20 @@
     },
     "question": "A ball is launched at {speed} at an angle of {angle} above the horizontal. It lands at its initial height. Find its horizontal range. Neglect air resistance. Acceleration due to gravity is {gravity}. ",
     "answer": "The range is {distance}."
+  },
+  {
+    "title": "Equivalent resistance", "topic": "circuits", "difficulty": 1,
+    "variables": {
+      "diagram": {"choices": [
+        "<img src='images/series.svg' class='left' width='15.5em' alt='Two resistors in series'>",
+        "<img src='images/series.svg' class='right' width='45%' alt='Two resistors in series'>"
+      ]},
+      "solution": {"value": "<img src='images/equivalent.svg' class='center' width='20rem' alt='Single resistor of resistance 2R'>"},
+      "R": {"choices": [10, 22, 47], "unit": "Ω"},
+      "total": {"formula": "2 * R", "unit": "Ω"}
+    },
+    "question": "{diagram}Each resistor has resistance {R}. What is the equivalent resistance between the terminals?",
+    "answer": "The resistances add in series, giving {total}.{solution}"
   },
   {
     "title": "Discharging a capacitor",
