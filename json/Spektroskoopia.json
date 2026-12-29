@@ -5,20 +5,17 @@
       "language": "et",
       "topics": [
         "Spektraalkoordinaat",
-        "Neeldumisseadus",
+        "Neeldumine",
         "Raman",
         "Dispersioon",
         "Footon",
         "Poisson",
         "Võnkumine",
-        "Beer",
         "Spektrijoon",
         "Luminestsents",
         "Michelson",
         "Ruuminurk"
       ],
-      "min_difficulty": 1,
-      "max_difficulty": 5,
       "default_count": 3,
       "spread_evenly": true
     }
@@ -85,7 +82,7 @@
   },
   {
     "title": "Kiirguslik eluiga",
-    "topic": "Luminestsents", "difficulty": 2,
+    "topic": "Luminestsents", "difficulty": 3,
     "variables": {
       "measured": {
         "random": [2, 8, 0.2],
@@ -207,7 +204,7 @@
   },
   {
     "title": "Neeldumine",
-    "topic": "Neeldumisseadus", "difficulty": 2,
+    "topic": "Neeldumine", "difficulty": 2,
     "variables": {
       "thickness": {
         "random": [20, 50, 2],
@@ -227,7 +224,7 @@
   },
   {
     "title": "Neeldumine",
-    "topic": "Neeldumisseadus", "difficulty": 4,
+    "topic": "Neeldumine", "difficulty": 4,
     "variables": {
       "product_1": {
         "random": [0.20, 0.42, 0.02],
@@ -362,7 +359,7 @@
   },
   {
     "title": "Lisandid kristallis",
-    "topic": "Beer", "difficulty": 3,
+    "topic": "Neeldumine", "difficulty": 3,
     "variables": {
       "thickness": {
         "choices": [2, 9, 0.5],
@@ -405,7 +402,7 @@
       },
       "qy": {
         "random": [12, 30],
-        "format": ".0g", "unit": "%"
+        "format": ".0f", "unit": "%"
       },
       "frequency": {
         "formula": "speed_of_light / (wavelength * 1e-9)"
@@ -453,7 +450,7 @@
         "format": ".2e", "unit": "s<sup>&minus;1</sup>"
       }
     },
-    "question": "Laserkiir lainepikkusega {wavelength} ja võimsusega {power} on fokuseeritud väikeseks täpiks luminestseeruva proovi pinnal. Proov neelab ergastava kiirguse täielikult ja indutseerib luminestsentsi kvantsaagisega {qy}. Ergastustäpist kaugusel {distance} paikneb lääts diameetriga {diameter}, mis suunab luminestsentskiirguse spektromeetri pilust sisse. Edasisi valguskadusid võib ignoreerida. Hinnanguliseöt, mitu footonit sekundis jõuab detektori pinnale?",
+    "question": "Laserkiir lainepikkusega {wavelength} ja võimsusega {power} on fokuseeritud väikeseks täpiks luminestseeruva proovi pinnal. Proov neelab ergastava kiirguse täielikult ja indutseerib luminestsentsi kvantsaagisega {qy}. Ergastustäpist kaugusel {distance} paikneb lääts diameetriga {diameter}, mis haarab proportsionaalse osa luminestsentskiirgusest ja suunab selle läbi spektromeetri pilu. Edasisi valguskadusid võib ignoreerida. Hinnanguliselt, mitu footonit jõuab igas sekundis detektori pinnale?",
     "answer": "Impulsside arv on {rate}"
   },  
   {
@@ -507,7 +504,7 @@
   },
   {
     "title": "Lahuse kontsentratsioon",
-    "topic": "Beer", "difficulty": 3,
+    "topic": "Neeldumine", "difficulty": 3,
     "variables": {
       "path": {
         "choices": [0.2, 0.5, 1, 2],
@@ -621,18 +618,14 @@
       "gas": {
         "choices": [
           {
-            "molecul": "CO",
-            "dominant": "<sup>12</sup>C",
+            "molecul": "<sup>12</sup>C<sup>16</sup>O",
             "replace": "<sup>13</sup>C",
-            "other": "<sup>16</sup>O",
             "frequency": 2143,
             "expected": 2095
           },
           {
-            "molecul": "NO",
-            "dominant": "<sup>14</sup>N",
+            "molecul": "<sup>14</sup>N<sup>16</sup>O",
             "replace": "<sup>15</sup>N",
-            "other": "<sup>16</sup>O",
             "frequency": 1876,
             "expected": 1842
           }
@@ -647,28 +640,34 @@
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "question": "{gas.molecul} molekul, koosnedes levinuimatest isotoopidest {gas.dominant} ja {gas.other}, neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta vähemlevinud isotoobi {gas.replace} korral!",
+    "question": "{gas.molecul} molekul neelab infrapunases piirkonnas {frequency} juures. Hinnake neeldumisriba asukohta vähemlevinud isotoobi {gas.replace} korral!",
     "answer": "Neeldumisriba sagedus on {expected}."
   },
   {
     "title": "Infrapunaneeldumine",
     "topic": ["Raman", "Võnkumine"], "difficulty": 4,
     "variables": {
-      "frequency": {
+      "frequency_dominant": {
         "value": 2328,
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       },
-      "expected": {
-        "value": 2289,
+      "mass_dominant": {
+        "formula": "14 / 2"
+      },
+      "mass_other": {
+        "formula": "14 * 15 / (14 + 15)"
+      },
+      "frequency_other": {
+        "formula": "frequency_dominant * sqrt(mass_dominant / mass_other)",
         "format": ".0f", "unit": "cm<sup>&minus;1</sup>"
       }
     },
-    "question": "Vedela lämmastiku Raman-spektris on näha hajumispiik sagediseö {frequency}, mis omistatakse <sup>14</sup>N<sub>2</sub> molekulii võnkumisele (<sup>14</sup>N on domineeriv lämmastiku isotoop). Samas esineb väheses koguses ka <sup>15</sup>N<sup>14</sup>N molekule. Kus võiks asuda selliste molekulide Raman-piik?",
-    "answer": "Sagedus on {expected}."
+    "question": "Vedela lämmastiku Raman-spektris on näha hajumispiik sagedusel {frequency_dominant}, mis omistatakse <sup>14</sup>N<sub>2</sub> molekuli võnkumisele (<sup>14</sup>N on domineeriv lämmastiku isotoop). Samas esineb väheses koguses ka <sup>15</sup>N<sup>14</sup>N molekule. Kus võiks asuda selliste molekulide Raman-piik?",
+    "answer": "Sagedus on {frequency_other}."
   },
   {
     "title": "Neeldumine",
-    "topic": "Neeldumisseadus", "difficulty": 2,
+    "topic": "Neeldumine", "difficulty": 2,
     "variables": {
       "thickness": {
         "choices": [2, 3.5, 5, 8],
@@ -692,7 +691,7 @@
   },
   {
     "title": "Neeldumine",
-    "topic": "Neeldumisseadus", "difficulty": 3,
+    "topic": "Neeldumine", "difficulty": 3,
     "variables": {
       "thickness": {
         "choices": [3, 4, 5, 6, 8],
