@@ -19,6 +19,22 @@ If your browser restricts local files, serve the public directory on the loopbac
 python -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
+## Calculator
+
+Click the calculator icon to open an on-screen calculator. The calculator panel is draggable, resizable, stays in place while scrolling, and is excluded from printouts.
+
+Press <kbd>Enter</kbd> to evaluate the expressions and <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line. Blank lines are ignored. A failed line stops execution and leaves earlier results and assignments intact. The list button displays current variables. The reset button restores the initial variables and keeps the script. The state of the calculator is preserved until you lock the set.
+
+```text
+wavelen = 532e-9
+energy = h*c/wavelen
+energy/q_e
+```
+
+Names are case-sensitive. Values retain full JavaScript number precision between lines. Results show up to eight significant digits. Both `^` and `**` raise a number to a power. Use explicit multiplication and a decimal point. Angles are in radians. Use `radians` and `degrees` (or the constant `deg`) for angular conversions. The functions `ln(x)` and `log(x)` give the natural logarithm. Other options include `log(x, base)`, `log10`, `log2`, `exp`, `sqrt`, `cbrt`, trigonometric and hyperbolic functions, `abs`, `min`, `max`, `floor`, `ceil` and `round`.
+
+Initial variables include `pi`, `e`, `deg` and several physical constants in SI units: `c` (speed of light), `h` and `hbar` (Planck and reduced Planck constants), `k_B` (Boltzmann constant), `N_A` (Avogadro constant), `R` (gas constant), `q_e` (elementary charge), `m_e` and `m_p` (electron and proton masses), `epsilon_0` (vacuum permittivity), `mu_0` (vacuum permeability), `G` (gravitational constant) and `g` (standard gravity).
+
 ## Compile a set and manage the catalog
 
 Use Python 3.10 or later. Open a terminal in the extracted `ProblemLab` directory. On Windows, `py` can replace `python`. A virtual environment is optional.
@@ -262,6 +278,7 @@ Run the following from the project directory. The JavaScript tests use Node.js 2
 ```sh
 python -m unittest discover -s tests -v
 node --test tests/selection.test.js
+node --test tests/calculator.test.js
 ```
 
 For an optional browser check, keep the original demo set in the catalog and run the following.
@@ -271,4 +288,5 @@ python -m pip install playwright
 python -m playwright install chromium
 python make_portable.py
 python tests/browser.py web/index.html ProblemLab.html
+python tests/calculator.py web/index.html ProblemLab.html
 ```

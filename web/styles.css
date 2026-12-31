@@ -218,3 +218,35 @@ dialog p {font-size:15px;color:#53617c}
   .text img {max-height:80vh}
   @page {margin:18mm}
 }
+
+.exam-actions {display:flex;gap:8px;flex:none}
+#empty {position:relative}
+#empty #calcToggle {position:absolute;right:16px;top:16px}
+#calcToggle {padding:8px;width:42px}
+#calcToggle .icon {width:22px;height:22px}
+#calcToggle[aria-expanded=true] {background:var(--light);color:var(--blue);border-color:#95b3ff}
+#calculator {
+  position:fixed;z-index:10;top:0;left:0;width:320px;height:356px;
+  max-width:100%;max-height:100%;display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:32px 30px 1fr 30px 1fr auto;
+  background:white;border:1px solid #b9c9e8;border-radius:12px;overflow:hidden;
+  box-shadow:0 10px 36px #152d6030,0 2px 6px #152d6014;
+}
+#calcBar,.calc-heading {display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 11px}
+#calcBar {background:var(--blue);color:white;cursor:move;touch-action:none;user-select:none}
+#calcBar::before {content:"";position:absolute;left:calc(50% - 17px);width:34px;height:5px;border-block:1px solid #ffffff99}
+#calculator button {width:28px;height:26px;border-radius:5px}
+#calculator button:hover {background:#809bd63b}
+#calculator button:focus-visible {outline-offset:-2px}
+#calculator .icon {width:18px;height:18px}
+.calc-heading {color:#465574;background:var(--paper)}
+.calc-heading label {margin:0;font-variant:small-caps;letter-spacing:.06em}
+#calculator textarea {
+  width:100%;height:100%;min-height:0;resize:none;border:none;border-top:1px solid var(--line);
+  padding:7px 11px;font:15px/1.45 ui-monospace,monospace;color:var(--ink);outline-offset:-2px
+}
+#calcResults {color:#173e9d;padding-bottom:14px}
+#calcError {margin:0;padding:5px 20px 5px 11px;background:#fff2f4;max-height:3.7em;overflow:auto;overflow-wrap:anywhere}
+#calcGrip {position:absolute;bottom:0;right:0;width:19px;height:19px;cursor:nwse-resize;touch-action:none;
+  background:linear-gradient(135deg,transparent 52%,#899cbc 53% 58%,transparent 59% 68%,#899cbc 69% 74%,transparent 75%)}
+@media print {#calculator {display:none!important}}

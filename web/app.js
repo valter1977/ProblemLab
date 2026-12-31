@@ -13,6 +13,9 @@
   const languages = {
     en: {
       ...english,
+      calculator: "Calculator", calcClose: "Close calculator", calcReset: "Reset variables", calcList: "List variables",
+      line: "Line ", unknown: "Unknown name · ", syntax: "Invalid expression", zero: "Division by zero",
+      missingParen: "Expected )", arity: "Wrong argument count · ", domain: "No finite real result", complex: "Expression too complex",
       page: "Exam generator", close: "Close guide", seedLabel: "Random seed",
       placeholder: "Random seed (optional)", pick: "Pick a random seed",
       reuse: "Use this seed in exam settings", printHint: "Print questions without answers",
@@ -28,6 +31,10 @@
       calculation: "Couldn’t calculate the answer. Check the input combination and formula."
     },
     et: {
+      calculator: "Kalkulaator", calcClose: "Sulge kalkulaator", calcReset: "Lähtesta muutujad", calcList: "Kuva muutujad",
+      script: "Skript", results: "Tulemused",
+      line: "Rida ", unknown: "Tundmatu nimi · ", syntax: "Vigane avaldis", zero: "Nulliga jagamine",
+      missingParen: "Puudub )", arity: "Vale argumentide arv · ", domain: "Tulemus ei ole lõplik reaalarv", complex: "Liiga keeruline avaldis",
       page: "Eksami koostamine", guide: "Juhend", close: "Sulge juhend",
       lock: "Lukusta", settings: "Eksami seaded", reset: "Lähtesta",
       count: "Ülesannete arv", min: "Min raskusaste", max: "Max raskusaste",
@@ -72,6 +79,11 @@
     byId("diceButton").title = ui.pick;
     byId("diceButton").setAttribute("aria-label", ui.pick);
     byId("reuseSeed").title = ui.reuse;
+    panel.setAttribute("aria-label", ui.calculator);
+    for (const button of [toggle, byId("calcClose"), byId("calcReset"), byId("calcList")]) {
+      button.title = button === toggle ? ui.calculator : ui[button.id];
+      button.setAttribute("aria-label", button.title);
+    }
     byId("print").title = ui.printHint;
   }
 
@@ -156,6 +168,7 @@
     byId("spread").defaultChecked = defaults.spread_evenly ?? true;
     options.reset();
     updateSettings();
+    byId("empty").prepend(toggle);
     byId("entrance").hidden = true;
     byId("workspace").hidden = false;
     byId("course").focus({preventScroll:true});
@@ -163,6 +176,10 @@
   });
 
   function lock() {
+    showCalculator(false);
+    resetCalculator();
+    script.value = "";
+    panel.removeAttribute("style");
     ++session;
     assets = {};
     problems = [];
@@ -296,6 +313,7 @@
     byId("examTitle").textContent = "";
     byId("reuseSeed").textContent = "";
     byId("exam").hidden = true;
+    byId("empty").prepend(toggle);
     byId("empty").hidden = false;
   }
 
@@ -313,6 +331,7 @@
       return;
     }
     list.replaceChildren(...exam.map(renderProblem));
+    byId("print").before(toggle);
     byId("empty").hidden = true;
     byId("exam").hidden = false;
     const total = ui.problems(exam.length);
@@ -350,6 +369,85 @@
     seed.value = randomSeed();
     seed.focus();
   });
+  const panel = byId("calculator"), toggle = byId("calcToggle");
+  const script = byId("calcScript"), results = byId("calcResults"), calcError = byId("calcError");
+  function place(x, y, width, height) {
+    const w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
+    width = Math.min(width, w);
+    height = Math.min(height, h);
+    panel.style.width = width + "px";
+    panel.style.height = height + "px";
+    panel.style.left = Math.max(0, Math.min(x, w - width)) + "px";
+    panel.style.top = Math.max(0, Math.min(y, h - height)) + "px";
+  }
+  function fit() {
+    if (panel.hidden) return;
+    const rect = panel.getBoundingClientRect();
+    place(rect.x, rect.y, rect.width, rect.height);
+  }
+  window.addEventListener("resize", fit);
+  function showCalculator(open) {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    if (!panel.style.left) {
+      const anchor = toggle.getBoundingClientRect();
+      place(anchor.right - panel.offsetWidth, anchor.bottom + 8, panel.offsetWidth, panel.offsetHeight);
+    } else fit();
+    script.focus({preventScroll:true});
+  }
+  toggle.addEventListener("click", () => showCalculator(panel.hidden));
+  function dismiss() {
+    showCalculator(false);
+    toggle.focus({preventScroll:true});
+  }
+  byId("calcClose").addEventListener("click", dismiss);
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") dismiss();
+  });
+  for (const handle of [byId("calcBar"), byId("calcGrip")]) {
+    handle.addEventListener("pointerdown", start => {
+      if (start.button !== 0 || !start.isPrimary || start.target.closest("button")) return;
+      start.preventDefault();
+      const rect = panel.getBoundingClientRect();
+      handle.setPointerCapture(start.pointerId);
+      function move(event) {
+        if (event.pointerId !== start.pointerId) return;
+        const dx = event.clientX - start.clientX, dy = event.clientY - start.clientY;
+        if (handle.id === "calcBar") {
+          place(rect.x + dx, rect.y + dy, rect.width, rect.height);
+        } else {
+          place(rect.x, rect.y,
+            Math.min(document.documentElement.clientWidth - rect.x, Math.max(220, rect.width + dx)),
+            Math.min(document.documentElement.clientHeight - rect.y, Math.max(218, rect.height + dy)));
+        }
+      }
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("lostpointercapture", () => handle.removeEventListener("pointermove", move), {once:true});
+    });
+  }
+  function resetCalculator() {
+    Calculator.reset();
+    results.value = calcError.textContent = "";
+  }
+  byId("calcReset").addEventListener("click", () => {
+    resetCalculator();
+    script.focus();
+  });
+  byId("calcList").addEventListener("click", () => {
+    results.value = Calculator.list();
+    results.scrollTop = 0;
+    calcError.textContent = "";
+  });
+  script.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    const output = Calculator.run(script.value, ui);
+    results.value = output.results;
+    results.scrollTop = results.scrollHeight;
+    calcError.textContent = output.error;
+  });
+
   byId("print").addEventListener("click", () => window.print());
   byId("relock").addEventListener("click", () => { lock(); set.focus(); });
   window.addEventListener("pagehide", lock);

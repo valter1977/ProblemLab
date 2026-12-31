@@ -376,6 +376,6 @@ const ExamSelection = (() => {
     });
   }
 
-  return { group, topicNames, capacity, select, listAll, instantiate };
+  return { group, topicNames, capacity, select, listAll, instantiate, format };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ExamSelection;

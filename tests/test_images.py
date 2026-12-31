@@ -54,9 +54,11 @@ class ImageTests(unittest.TestCase):
             self.assertFalse(compiler.valid_image_size(bad))
 
     def test_invalid_unselected_choice(self):
+        item = compiler.read_source(EXAMPLES / "physics.json")
+        problem = next(p for p in item if p.get("title") == "Equivalent resistance")
+        compiler.compile_source(problem, directory=EXAMPLES, assets={})
         for attr in ["onerror='x'", "style='float:left'", "class='other'", "height='0'",
                      "width='10pt'", "src='other.svg'", "alt='{name}'"]:
-            item = compiler.read_source(EXAMPLES / "images.json")
-            item[1]["variables"]["diagram"]["choices"][1] = f"<img src='images/series.svg' {attr}>"
-            with self.assertRaisesRegex(ValueError, "problem 1"):
-                compiler.compile_source(item, directory=EXAMPLES, assets={})
+            problem["variables"]["diagram"]["choices"][1] = f"<img src='images/series.svg' {attr}>"
+            with self.subTest(attr=attr), self.assertRaisesRegex(ValueError, "Equivalent resistance"):
+                compiler.compile_source(problem, directory=EXAMPLES, assets={})

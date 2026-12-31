@@ -20,21 +20,33 @@ EXAMPLES = ROOT / "examples"
 class CompilerTests(unittest.TestCase):
     def setUp(self):
         self.source = compiler.read_source(EXAMPLES / "physics.json")
-        self.cyclist, self.lens, self.ball, self.capacitor, self.sun = self.source[1:]
+        self.cyclist, self.lens, self.ball, self.resistors, self.capacitor, self.sun = self.source[1:]
 
     def test_physics(self):
-        bank = compiler.compile_bank(self.source, exhaustive=True)
-        self.assertEqual([compiler.variant_count(p) for p in bank], [None, None, None, 18, 16])
+        _, bank = compiler.compile_source(self.source, directory=EXAMPLES, assets={}, exhaustive=True)
+        self.assertEqual([compiler.variant_count(p) for p in bank], [None, 255, None, 6, 18, 16])
         self.assertTrue(all("variants" not in p for p in bank))
         self.assertIn("{speed}", bank[0]["templates"][1])
-        preview = compiler.compile_bank(self.source, preview=True)
+        _, preview = compiler.compile_source(self.source, directory=EXAMPLES, preview=True)
         question, answer = preview[0]["templates"]
-        self.assertIn("1.20&nbsp;km", question)
+        self.assertIn("1.2&nbsp;km", question)
         self.assertIn("173&nbsp;s", question)
         self.assertIn("25.0&nbsp;km", answer)
         self.assertIn("91.2&nbsp;m", preview[2]["templates"][1])
-        self.assertIn("<math", preview[3]["templates"][1])
-        self.assertIn("4.73&times;10<sup>6</sup>", preview[4]["templates"][1])
+        self.assertIn("20&nbsp;Ω", preview[3]["templates"][1])
+        self.assertIn("<math", preview[4]["templates"][1])
+        self.assertIn("4.73&times;10<sup>6</sup>", preview[5]["templates"][1])
+
+    def test_chemistry(self):
+        source = compiler.read_source(EXAMPLES / "chemistry.json")
+        config, bank = compiler.compile_source(source, directory=EXAMPLES, assets={}, exhaustive=True)
+        self.assertEqual(config["name"], "Chemistry")
+        self.assertEqual([p["topic"] for p in bank], config["topics"])
+        self.assertEqual([compiler.variant_count(p) for p in bank], [9, 18, None, None, 9])
+        _, preview = compiler.compile_source(source, directory=EXAMPLES, preview=True)
+        self.assertIn("0.0856&nbsp;mol", preview[0]["templates"][1])
+        self.assertIn("0.4&nbsp;mol", preview[1]["templates"][1])
+        self.assertIn("<math", preview[2]["templates"][1])
 
     def test_constant_values(self):
         item = {"topic":"Test", "difficulty":1, "problem":"{label} {x} {n}", "answer":"{y}",
@@ -60,7 +72,7 @@ class CompilerTests(unittest.TestCase):
                         {"value":1, "formula":"1"}, {"value":1.5, "format":"d"}])
         for spec in invalid:
             with self.subTest(spec=spec), self.assertRaises(ValueError):
-                compiler.compile_bank(dict(self.cyclist, variables={"x":spec}, problem="{x}", answer="{x}"))
+                compiler.compile_bank(dict(self.cyclist, variables={"x":spec}, question="{x}", answer="{x}"))
 
     def test_random_ranges(self):
         item = {"topic":"Distance", "difficulty":1, "title":"Travel",
@@ -149,16 +161,16 @@ class CompilerTests(unittest.TestCase):
                 "y":{"formula":"1/(x-12)"}}}, exhaustive=True)
 
     def test_config(self):
-        config, problems = compiler.compile_source(self.source)
+        config, problems = compiler.compile_source(self.source, directory=EXAMPLES, assets={})
         self.assertEqual(config["name"], "Physics")
         self.assertEqual(config["language"], "en")
         self.assertEqual(config["default_count"], 3)
         self.assertTrue(config["spread_evenly"])
-        self.assertEqual({p["topic"] for p in problems}, {"mechanics", "optics", "circuits"})
-        self.assertIn("electromagnetism", config["topics"])
+        self.assertEqual({p["topic"] for p in problems}, {"kinematics", "optics", "circuits"})
+        self.assertEqual(config["topics"], ["kinematics", "optics", "circuits"])
         with self.assertRaisesRegex(ValueError, "Cyclist"):
             compiler.compile_bank([{"config":{"topics":["Mechanics"]}}, self.cyclist])
-        self.assertEqual(len(problems), 5)
+        self.assertEqual(len(problems), 6)
         high = dict(self.cyclist, difficulty=17)
         self.assertEqual(compiler.compile_bank([{"config":{}}, high]), compiler.compile_bank(high))
         for value in [{"unknown":1}, {"topics":"Mechanics"}, {"language":"de"},
@@ -214,10 +226,10 @@ class CompilerTests(unittest.TestCase):
                 compiler.compile_bank(dict(item,problem=problem))
 
     def test_invalid_dependencies(self):
-        for key, formula in [("offset", "focal_length"), ("object_distance", "image_distance"),
+        for key, formula in [("focal_length", "offset"), ("object_distance", "image_distance"),
                              ("object_distance", "object_distance"), ("object_distance", "missing")]:
             item = copy.deepcopy(self.lens)
-            item["variables"][key]["formula"] = formula
+            item["variables"][key] = {"formula": formula}
             with self.subTest(key=key, formula=formula), self.assertRaises(ValueError):
                 compiler.compile_bank(item)
 
@@ -263,9 +275,9 @@ class CompilerTests(unittest.TestCase):
 
     def test_reject_bad_inputs(self):
         for patch in [
-            {"difficulty":1.5}, {"topic":" "}, {"problem":"{typo}"},
-            {"problem":"<script>test</script>"}, {"problem":'<b onclick="run()">x</b>'},
-            {"problem":"$missing"}, {"problem":r"$\notARealCommand{2}$"},
+            {"difficulty":1.5}, {"topic":" "}, {"question":"{typo}"},
+            {"question":"<script>test</script>"}, {"question":'<b onclick="run()">x</b>'},
+            {"question":"$missing"}, {"question":r"$\notARealCommand{2}$"},
             {"variables":{"current":{"choices":[]}}}, {"rows":[{}]},
             {"input":{}}, {"output":{}}, {"template":"old"},
             {"answer":{"formula":"flux = 1", "template":"{flux}"}}]:
@@ -279,8 +291,10 @@ class CompilerTests(unittest.TestCase):
 
     def test_private_catalog_roundtrip(self):
         name, password = "Füüsika </script>", "Üks mittekorduv fraas!"
-        config, bank = compiler.compile_source(self.source)
-        entry = compiler.seal(bank, name, password, config=config)
+        assets = {}
+        config, bank = compiler.compile_source(self.source, directory=EXAMPLES, assets=assets)
+        self.assertEqual(len(assets), 2)
+        entry = compiler.seal(bank, name, password, config=config, assets=assets)
         self.assertFalse(entry["demo"])
         with TemporaryDirectory() as directory:
             path = Path(directory) / "sets.js"
@@ -292,13 +306,16 @@ class CompilerTests(unittest.TestCase):
         data = AESGCM(key).decrypt(b64decode(entry["iv"]), b64decode(entry["data"]), ("ProblemLab/1\n"+name).encode())
         self.assertEqual(json.loads(data), {
             "config": {"language":"en", "default_count":3, "spread_evenly":True},
-            "problems": bank,
+            "problems": bank, "assets": assets,
         })
 
     def test_portable(self):
         html = make_portable.bundle()
         self.assertFalse(re.search(r'<script[^>]+src=|href="styles.css"|src="prism.svg"|url\("fonts/', html))
-        self.assertEqual(len(re.findall(r"<script>", html)), 4)
+        scripts = re.findall(r'<script defer src="([^"]+)"></script>', (ROOT / "web/index.html").read_text(encoding="utf-8"))
+        self.assertEqual(html.count("<script>"), len(scripts))
+        for filename in scripts:
+            self.assertIn("<script>" + (ROOT / "web" / filename).read_text(encoding="utf-8") + "</script>", html)
         for code in re.findall(r"<(?:script|style)>(.*?)</(?:script|style)>",html,re.S):
             self.assertIn(make_portable.integrity(code), html[:1800])
 

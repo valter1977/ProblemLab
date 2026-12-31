@@ -1,4 +1,4 @@
-"""Run against a demo catalog compiled from examples/physics.json with --demo."""
+"""Run against the bundled Physics and Chemistry demos."""
 import argparse
 import os
 from pathlib import Path
@@ -22,7 +22,6 @@ def exercise(page, path):
     page.click("#unlock")
     expect(page.locator("#unlockError")).to_be_visible()
     page.click("#demo")
-    page.click("#unlock")
     expect(page.locator("#workspace")).to_be_visible()
     expect(page.locator("#course")).to_have_text("Physics")
     expect(page.locator("html")).to_have_attribute("lang", "en")
@@ -34,7 +33,7 @@ def exercise(page, path):
     page.uncheck("#spread")
     page.click("button[type=reset]")
     expect(page.locator("#spread")).to_be_checked()
-    # The fourth allowed topic has no problems.
+    # Six problems share three topics.
     page.fill("#count", "4")
     expect(page.locator("#generate")).to_be_disabled()
     page.fill("#count", "")
@@ -43,8 +42,9 @@ def exercise(page, path):
     questions = page.locator(".question")
     headings = page.locator("#problems .topic")
     expect(questions).to_have_count(3)
-    titles = ["Cyclist", "Thin lens", "Ballistics", "Discharging a capacitor", "Sun"]
-    topics = dict(zip(titles, ["mechanics", "optics", "mechanics", "circuits", "optics"]))
+    titles = ["Cyclist", "Thin lens", "Ballistics", "Equivalent resistance",
+              "Discharging a capacitor", "Sun"]
+    topics = dict(zip(titles, ["kinematics", "optics", "kinematics", "circuits", "circuits", "optics"]))
     assert {topics[t] for t in headings.all_text_contents()} == set(topics.values())
     initial = questions.all_text_contents()
     page.click("#generate")
@@ -59,17 +59,35 @@ def exercise(page, path):
 
     page.fill("#min", "5")
     page.click("#listAll")
-    expect(page.locator("#examTitle")).to_have_text("The set contains 5 problems")
+    expect(page.locator("#examTitle")).to_have_text("The set contains 6 problems")
     expect(headings).to_have_text(titles)
-    expect(questions).to_have_count(5)
+    expect(questions).to_have_count(6)
+    expect(page.locator(".answer img")).to_have_count(0)
     for button in page.locator(".reveal").all():
         button.click()
-    expect(page.locator(".answer:visible")).to_have_count(5)
-    expect(page.locator(".answer").nth(3).locator("math").first).to_be_visible()
-    expect(page.locator(".answer").nth(4).locator("sup").first).to_be_visible()
+    expect(page.locator(".answer:visible")).to_have_count(6)
+    expect(page.locator(".answer").nth(4).locator("math").first).to_be_visible()
+    expect(page.locator(".answer").nth(5).locator("sup").first).to_be_visible()
     for width in [390, 768, 960, 1280]:
         page.set_viewport_size({"width":width, "height":850})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    diagram = page.locator(".question img")
+    diagram.evaluate("img => img.decode()")
+    assert diagram.evaluate("img => ['left','right'].includes(getComputedStyle(img).float)")
+    solution = page.locator(".answer img")
+    solution.evaluate("img => img.decode()")
+    assert diagram.evaluate("img => img.style.width") in ("15.5em", "45%")
+    assert solution.evaluate("img => img.style.width") == "20rem"
+    for width in [320, 1280]:
+        page.set_viewport_size({"width":width, "height":850})
+        assert solution.evaluate("""img => {
+            const a = img.getBoundingClientRect(), b = img.parentElement.getBoundingClientRect();
+            return a.width <= b.width && Math.abs(a.left + a.right - b.left - b.right) < 2;
+        }""")
+    page.emulate_media(media="print")
+    expect(solution).to_be_hidden()
+    expect(diagram).to_be_visible()
+    page.emulate_media(media="screen")
     page.click("#clearResults")
     expect(questions).to_have_count(0)
     expect(page.locator("#empty")).to_be_visible()
@@ -77,33 +95,17 @@ def exercise(page, path):
     page.click("#relock")
     expect(page.locator("#password")).to_have_value("")
 
-    if page.locator("#set option", has_text="Images").count():
-        page.select_option("#set", label="Images")
-        page.click("#demo")
-        page.click("#unlock")
-        page.click("#listAll")
-        diagram = page.locator(".question img")
-        diagram.evaluate("img => img.decode()")
-        assert diagram.evaluate("img => ['left','right'].includes(getComputedStyle(img).float)")
-        solution = page.locator(".answer img")
-        expect(solution).to_have_count(0)
-        page.click(".reveal")
-        solution.evaluate("img => img.decode()")
-        assert diagram.evaluate("img => img.style.width") in ("15.5em", "45%")
-        assert solution.evaluate("img => img.style.width") == "20rem"
-        for width in [320, 1280]:
-            page.set_viewport_size({"width":width, "height":850})
-            assert solution.evaluate("""img => {
-                const a = img.getBoundingClientRect(), b = img.parentElement.getBoundingClientRect();
-                return a.width <= b.width && Math.abs(a.left + a.right - b.left - b.right) < 2;
-            }""")
-        page.emulate_media(media="print")
-        expect(solution).to_be_hidden()
-        expect(diagram).to_be_visible()
-        page.emulate_media(media="screen")
-        page.click("#relock")
-        expect(diagram).to_have_count(0)
-        page.select_option("#set", label="Physics")
+    expect(diagram).to_have_count(0)
+    page.select_option("#set", label="Chemistry")
+    page.click("#demo")
+    expect(page.locator("#course")).to_have_text("Chemistry")
+    page.click("#generate")
+    expect(questions).to_have_count(3)
+    page.click("#listAll")
+    expect(headings).to_have_text(["Amount of substance", "Molarity of a solution",
+                                   "Ideal gas pressure", "pH of a strong acid", "Electrolysis of copper"])
+    page.click("#relock")
+    page.select_option("#set", label="Physics")
 
     # Exercise localization and untitled problems without a second demo file.
     page.evaluate("""() => {
@@ -116,7 +118,6 @@ def exercise(page, path):
         };
     }""")
     page.click("#demo")
-    page.click("#unlock")
     expect(page.locator("html")).to_have_attribute("lang", "et")
     expect(page.locator("#generate")).to_have_text("Genereeri")
     expect(page.locator("#spread")).not_to_be_checked()

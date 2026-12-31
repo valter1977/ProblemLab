@@ -12,15 +12,17 @@ const root = path.join(__dirname, "..");
 const entry = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", [
   "import compile_set as c, json",
   "from pathlib import Path",
-  "config, bank = c.compile_source(c.read_source(Path('examples/physics.json')))",
-  "print(json.dumps(c.seal(bank, config['name'], 'demo', True, config=config)))"
+  "path = Path('examples/physics.json')",
+  "assets = {}",
+  "config, bank = c.compile_source(c.read_source(path), directory=path.parent, assets=assets)",
+  "print(json.dumps(c.seal(bank, config['name'], 'demo', True, config=config, assets=assets)))"
 ].join("\n")], {cwd:root, encoding:"utf8"}));
 
 test("Web Crypto opens the configured Physics set and rejects a wrong password", async () => {
   const {config, problems} = await decryptSet(entry, "demo");
   assert.equal(entry.name, "Physics");
   assert.deepEqual(config, {language:"en", default_count:3, spread_evenly:true});
-  assert.equal(problems.length, 5);
+  assert.equal(problems.length, 6);
   assert.equal(select.group(problems,1,5).length, 3);
   await assert.rejects(decryptSet(entry, "wrong"));
 });
@@ -34,12 +36,12 @@ test("repeatable draws respect the difficulty range and actual topic capacity", 
       const exam = select.select(problems,settings);
       assert.deepEqual(exam,select.select(problems,settings));
       assert.deepEqual(exam.map(x=>x.difficulty).sort(),[2,3,4]);
-      assert.deepEqual(exam.map(x=>x.topic).sort(),["circuits","mechanics","optics"]);
+      assert.deepEqual(exam.map(x=>x.topic).sort(),["circuits","kinematics","optics"]);
       results.add(JSON.stringify(exam));
     }
     assert.ok(results.size > 20);
   }
-  for (const [min,max,count] of [[1,5,4],[1,3,3],[3,3,2]]) {
+  for (const [min,max,count] of [[1,5,4],[1,1,3],[3,3,2]]) {
     assert.throws(()=>select.select(problems,{min,max,count,seed:"A"}),RangeError);
   }
 });
@@ -56,7 +58,7 @@ test("balanced difficulty matches the optimum even with competing topics", () =>
 });
 
 test("all shipped browser scripts parse", () => {
-  for (const file of ["app.js","sets.js","selection.js","decrypt.js"]) {
+  for (const file of fs.readdirSync(path.join(root,"web")).filter(name => name.endsWith(".js"))) {
     const text = fs.readFileSync(path.join(root,"web",file),"utf8");
     new (require("node:vm").Script)(text);
   }
@@ -66,12 +68,12 @@ test("seeded exam and full listing use different topic rules", async () => {
   const {problems,config} = await decryptSet(entry,"demo");
   const exam = select.select(problems,{min:1,max:5,count:config.default_count,
     seed:"85",spread:config.spread_evenly});
-  assert.deepEqual(exam.map(x=>x.title),["Discharging a capacitor","Sun","Cyclist"]);
-  assert.ok(exam[2].answer.includes("33.1&nbsp;km"));
+  assert.deepEqual(exam.map(x=>x.title),["Ballistics","Sun","Equivalent resistance"]);
+  assert.ok(exam[2].answer.includes("44&nbsp;Ω"));
   const all = select.listAll(problems,"85");
   assert.deepEqual(all,select.listAll(problems,"85"));
   assert.deepEqual(all.map(x=>x.title),["Cyclist","Thin lens","Ballistics",
-    "Discharging a capacitor","Sun"]);
+    "Equivalent resistance","Discharging a capacitor","Sun"]);
 });
 
 function pairs(p) {
@@ -81,7 +83,7 @@ function pairs(p) {
 
 test("all 18 capacitor choices produce the correct discharge time", async () => {
   const {problems} = await decryptSet(entry,"demo");
-  const p = problems.find(x=>x.topic==="circuits");
+  const p = problems.find(x=>x.title==="Discharging a capacitor");
   assert.equal(p.variants,undefined);
   const variants = pairs(p);
   assert.equal(variants.length,18);
@@ -102,7 +104,7 @@ test("all 18 capacitor choices produce the correct discharge time", async () => 
 test("cyclist speed and lens offset feed derived variables",async()=>{
   const {problems} = await decryptSet(entry,"demo");
   const [q,a] = select.instantiate(problems[0],()=>0);
-  assert.ok(q.includes("1.20&nbsp;km") && q.includes("288&nbsp;s"));
+  assert.ok(q.includes("1.2&nbsp;km") && q.includes("288&nbsp;s"));
   assert.ok(a.includes("15.0&nbsp;km h<sup>&minus;1</sup>"));
   const [lens,answer] = select.instantiate(problems[1],()=>0);
   assert.ok(lens.includes("20&nbsp;cm") && lens.includes("10&nbsp;cm"));
@@ -126,7 +128,7 @@ test("degree conversion works for ballistics and all 16 solar lens choices", asy
   const [q,a] = select.instantiate(problems[2],()=>0);
   assert.ok(q.includes("25&nbsp;m") && q.includes("30&nbsp;°"));
   assert.equal(a,"The range is 55.2&nbsp;m.");
-  const draws = pairs(problems[4]);
+  const draws = pairs(problems.find(p => p.title === "Sun"));
   assert.equal(draws.length,16);
   draws.forEach(([question,answer],i)=>{
     const focal = [50,75,100,150][Math.floor(i/4)];
@@ -212,20 +214,11 @@ test("constants preserve precision, literal strings and the seeded draw sequence
 });
 
 test("encrypted images resolve across fixed strings and seeded choices", async () => {
-  const script = [
-    "import compile_set as c, json",
-    "from pathlib import Path",
-    "path = Path('examples/images.json')",
-    "assets = {}",
-    "config, bank = c.compile_source(c.read_source(path), directory=path.parent, assets=assets)",
-    "print(json.dumps(c.seal(bank, config['name'], 'demo', True, config=config, assets=assets)))"
-  ].join("\n");
-  const demo = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", script],
-    {cwd:root, encoding:"utf8"}));
-  const {assets, problems} = await decryptSet(demo, "demo");
+  const {assets, problems} = await decryptSet(entry, "demo");
+  const circuit = problems.find(p => p.title === "Equivalent resistance");
   assert.equal(Object.keys(assets).length, 2);
   for (const [draw, side] of [[0,"left"],[0.99,"right"]]) {
-    const [q,a] = select.instantiate(problems[0],()=>draw);
+    const [q,a] = select.instantiate(circuit,()=>draw);
     assert.ok(q.includes('class="'+side+'"'));
     assert.ok(a.includes('class="center"'));
     for (const text of [q,a]) {
